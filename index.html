@@ -1887,7 +1887,8 @@ window.addEventListener('unhandledrejection',e=>{console.error('Action PERFMASTE
 /* ===== Assistant IA PERFMASTER (détails techniques dans NOTES-AMELIORATIONS.md) ===== */
 const aiNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/,/g,'.');
 const aiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let AI_GREETED=false,AI_PENDING=null;
+let AI_GREETED=false,AI_PENDING=null,AI_HISTORY=[];
+function aiHist(role,text){try{AI_HISTORY.push({role,text:String(text||'').slice(0,300)});if(AI_HISTORY.length>8)AI_HISTORY=AI_HISTORY.slice(-8);}catch(e){}}
 /* Français informel sans accents / orthographe approximative (Gabriel écrit vite) */
 function aiLoose(raw){let t=' '+aiNorm(raw).replace(/['’]/g,' ')+' ';
  t=t.replace(/\bajd\b/g,' aujourd hui ').replace(/\bide+e+\b/g,' idee ')
@@ -1913,10 +1914,6 @@ function aiAdviceFallback(raw){const t=aiLoose(raw),ctx=aiDayContext();
  return "Je n'ai pas pu joindre le service de conseil pour le moment."
   +(ctx.remaining?" Repère du jour : il vous reste environ "+ctx.remaining.c+" g de glucides, "+ctx.remaining.p+" g de protéines et "+ctx.remaining.kcal+" kcal à vos cibles.":"")
   +" Reformulez la question ou réessayez dans un instant; je ne vais pas la traiter comme un repas à enregistrer.";}
-async function aiAnswerQuestion(text){
- const r=await aiGeminiText(text,'advice').catch(()=>null);
- if(r&&r.reply){aiSay(r.reply);return;}
- aiSay(aiAdviceFallback(text));}
 /* Réponse à une question en attente (choix de séance / quoi modifier) */
 function aiHandlePending(raw){if(!AI_PENDING)return false;const t=aiLoose(raw);
  if(/\b(annule|annuler|laisse faire|oublie|non)\b/.test(t)&&!/\d\s*h/.test(t)){AI_PENDING=null;aiSay('D’accord, aucune modification n’a été apportée.');return true;}
@@ -1950,9 +1947,9 @@ function aiToggle(force){const p=$('aiPanel');const on=force===undefined?!p.clas
  p.classList.toggle('on',on);
  if(on){if(!AI_GREETED){AI_GREETED=true;aiSay("Bonjour. Indiquez-moi ce que vous avez mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), votre séance (« je vais rouler 3 h à 10 h en zone 2 »), envoyez une photo de votre repas, ou demandez vos cibles du jour. Vous pouvez aussi me demander de supprimer ou de modifier une séance planifiée.");}
   setTimeout(()=>$('aiInput')?.focus(),60);}}
-function aiSay(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg bot';
+function aiSay(text,img){aiHist('assistant',text);const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg bot';
  d.innerHTML=(img?`<img src="${img}" alt="Photo du repas">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;return d;}
-function aiMe(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg me';
+function aiMe(text,img){aiHist('user',text);const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg me';
  d.innerHTML=(img?`<img src="${img}" alt="Photo envoyée">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;}
 function aiActions(buttons){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-chips';d.style.padding='0';
  buttons.forEach(([label,fn])=>{const b=document.createElement('button');b.className='ai-chip';b.textContent=label;
@@ -1960,31 +1957,78 @@ function aiActions(buttons){const box=$('aiMsgs');const d=document.createElement
  box.appendChild(d);box.scrollTop=box.scrollHeight;}
 function aiQuick(prefix){const i=$('aiInput');i.value=prefix;i.focus();}
 function aiSend(){const i=$('aiInput');const t=i.value.trim();if(!t)return;i.value='';aiSendText(t);}
+/* ---- Routage de l'assistant ----
+   Principe : Gemini est le cerveau principal d'interprétation, pour
+   n'importe quel utilisateur et n'importe quels mots (formel, slang,
+   fautes, sans accents, anglais mélangé, phrase incomplète). Le
+   parseur local ne sert que de repli rapide pour les cas ÉVIDENTS
+   (cibles, aliments simples strictement quantifiés) et hors-ligne;
+   il ne contredit jamais l'IA et ne produit aucune action sur une
+   phrase ambiguë. Tout le reste part à Gemini avec le contexte
+   complet (jour, séances, historique, question en attente). Si Gemini
+   échoue : parseur local en repli, sinon question de clarification
+   utile — jamais un sec « je n'ai pas compris ». */
+function aiLocalObvious(raw){
+ const t=aiLoose(raw);
+ if(/^\s*(aide|help)\b/.test(t)&&t.trim().split(' ').length<=3)return 'help';
+ if(t.trim().length<=60&&/(cibles|il me reste|combien.*(glucides|proteines|kcal|calories)|how much.*(left|carbs))/.test(t)
+   &&!/(mange|planifie|supprime|deplace|modifie|seance|entrainement)/.test(t))return 'targets';
+ if(aiSimpleQuantifiedFoods(raw))return 'food';
+ return null;}
+/* Aliments simples STRICTEMENT quantifiés et sans aucun mot inconnu :
+   « 2 bananes et 80 g d'avoine », « 200 g de riz, 150 g de poulet ».
+   Au moindre mot hors liste (bol, resto, shake maison, marque…),
+   ce n'est plus évident : Gemini décide. */
+function aiSimpleQuantifiedFoods(raw){
+ if(aiIsQuestion(raw))return null;
+ let t=' '+aiNorm(raw).replace(/['’]/g,' ').replace(/\.\s/g,', ')+' ';
+ t=t.replace(/\b(j ai|je viens de|mange|manger|bu|boire|consomme|enregistre|enregistrer|ajoute|ajouter|note|noter|ce matin|ce midi|ce soir|au dejeuner|au diner|au souper|pour le dejeuner|pour le diner|pour le souper|collation)\b/g,' ');
+ const segs=t.split(/[,;+]|\bet\b/).map(x=>x.trim()).filter(Boolean);
+ if(!segs.length||segs.length>8)return null;
+ for(const seg of segs){
+  let rest=' '+seg+' ',hit=null;
+  for(const [alias] of AI_FOODS){const m=rest.match(new RegExp('\\b'+alias.replace(/ /g,'\\s+')+'s?\\b'));if(m){hit=alias;rest=rest.slice(0,m.index)+' '+rest.slice(m.index+m[0].length);break;}}
+  if(!hit)return null;
+  rest=rest.replace(/\b\d+(?:\.\d+)?\b/g,' ').replace(/\b(g|grammes?|ml|x|de|du|des|d|j|ai|un|une|deux|trois|quatre|cinq|six|demi|demie|s)\b/g,' ');
+  if(rest.trim())return null;
+  if(!/\d|\bun\b|\bune\b|\bdeux\b|\btrois\b|\bquatre\b|\bcinq\b|\bsix\b/.test(seg))return null;}
+ const foods=aiParseFoods(raw);
+ return foods.length?foods:null;}
+function aiShowTargets(){
+ if(!PLAN)render();const P=PLAN,logs=dayLogs();
+ const got=logs.reduce((a,l)=>({c:a.c+(+l.c||0),p:a.p+(+l.p||0),f:a.f+(+l.f||0)}),{c:0,p:0,f:0});
+ const gotK=Math.round(got.c*4+got.p*4+got.f*9);
+ aiSay(`Cibles du jour : ${P.tgt.kcal} kcal · C ${P.tgt.c} g · P ${P.tgt.p} g · F ${P.tgt.f} g`
+  +(P.nutrition72h?.modeLabel?'\n'+P.nutrition72h.modeLabel:'')
+  +`\nEnregistré : ${gotK} kcal · C ${Math.round(got.c)} · P ${Math.round(got.p)} · F ${Math.round(got.f)}`
+  +`\nReste : ${Math.max(0,P.tgt.kcal-gotK)} kcal · C ${Math.max(0,Math.round(P.tgt.c-got.c))} g · P ${Math.max(0,Math.round(P.tgt.p-got.p))} g · F ${Math.max(0,Math.round(P.tgt.f-got.f))} g`);}
+function aiClarifyFallback(){
+ aiSay("Je veux être sûr de bien comprendre. S'agit-il d'enregistrer un repas, de planifier ou modifier une séance, ou d'une question ? Dites-le avec vos mots, par exemple « bol de poulet du resto ce midi », « demain longue sortie tranquille » ou « quoi manger avant ma séance de tantôt ».");
+ aiActions([['🍽️ Enregistrer un repas',()=>aiQuick("J'ai mangé ")],
+  ['📅 Planifier une séance',()=>aiQuick('Je vais ')],
+  ['🎯 Mes cibles du jour',()=>aiSendText('Mes cibles du jour ?')],
+  ['❓ Poser une question',()=>aiQuick('Est-ce que ')]]);}
 async function aiSendText(text){aiMe(text);
  try{
-  if(aiHandlePending(text))return;
-  if(aiIsQuestion(text)){await aiAnswerQuestion(text);return;}
-  // Plat composé / restaurant / marque : jamais le parseur local, qui
-  // écraserait le plat en ingrédient générique (ex. bol Tim Hortons ->
-  // « poulet cuit 100 g »). Estimation du plat complet par l'IA serveur,
-  // confirmation avant enregistrement; échec = message honnête.
+  // Réponse à une question en attente : interprétation locale rapide si
+  // évidente, sinon Gemini reçoit la question en attente en contexte.
+  if(AI_PENDING&&aiHandlePending(text))return;
+  const obvious=AI_PENDING?null:aiLocalObvious(text);
+  if(obvious==='targets'){aiShowTargets();return;}
+  if(obvious==='food'){aiConfirmFoods(aiSimpleQuantifiedFoods(text),'J’ai compris',text);return;}
+  if(obvious==='help'&&aiTryLocal(text))return;
+  // Tout le reste : Gemini interprète, avec contexte complet.
+  const r=await aiGeminiText(text).catch(()=>null);
+  if(r&&aiHandleAiAction(r,text))return;
+  // Gemini injoignable ou réponse inutilisable : repli local, qui ne
+  // doit produire d'action que s'il est sûr de lui (aiTryLocal refuse
+  // questions et plats composés).
+  if(aiIsQuestion(text)){aiSay(aiAdviceFallback(text));return;}
   if(aiIsComposedDish(text)){
-   aiSay('J’estime ce plat complet…');
-   const r=await aiGeminiText(text).catch(()=>null);
-   const generic=r&&Array.isArray(r.foods)&&r.foods.length===1&&Number(r.foods[0].grams||0)<=120
-    &&/poulet cuit|riz cuit|boeuf|dinde|saumon cuit/i.test(String(r.foods[0].name||''));
-   if(r&&r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length&&!generic){aiConfirmFoods(r.foods,'Estimation du plat',text);return;}
-   if(r&&r.reply){aiSay(r.reply);return;}
    aiSay("Je n'ai pas pu estimer ce plat pour le moment, et je préfère ne pas inventer une quantité. Décrivez-moi sa composition et les quantités approximatives (ex. « bol de riz 250 g, poulet 150 g, légumes, sauce ») et je l'enregistrerai.");
    return;}
   if(aiTryLocal(text))return;
-  const r=await aiGeminiText(text).catch(()=>null);
-  if(r&&aiHandleAiAction(r))return;
-  if(r&&r.reply){aiSay(r.reply);return;}
-  if(/mange|bu|consomme|dejeune|dine|soupe/.test(aiNorm(text))){
-   aiSay("Je n'ai pas pu identifier ce repas avec certitude. Indiquez-moi les aliments et les quantités, par exemple « 200 g de riz, 150 g de poulet, 1 banane ».");
-   return;}
-  aiSay("Je n'ai pas compris. Essayez par exemple : « j'ai mangé 2 bananes et 80 g d'avoine », « je vais rouler 3 h à 10 h en zone 2 », « supprime l'entraînement planifié ce matin » ou « mes cibles du jour ».");
+  aiClarifyFallback();
  }catch(err){console.error(err);aiSay("Une erreur est survenue. Vos données n'ont pas été modifiées.");}}
 /* ---- Voix ---- */
 function aiVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -2015,11 +2059,29 @@ function aiUpcomingSessions(){const out=[];const base=new Date();base.setHours(1
   const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   sessionList(k).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>out.push({date:k,time:x.cfg.ride||null,sport:x.cfg.sport||'bike',hours:Number(x.cfg.dur),label:x.label||''}));}
  return out;}
-async function aiGeminiText(text,mode){return aiGemini({text,mode:mode||'action',today:iso(new Date()),sessions:aiUpcomingSessions(),context:aiDayContext()});}
+function aiPendingContext(){if(!AI_PENDING)return null;
+ if(AI_PENDING.type==='choose_session')return {type:'choose_session',description:'Plusieurs séances correspondent pour '+(AI_PENDING.kind==='delete'?'suppression':'modification')+' : '+AI_PENDING.found.map(({date,x})=>aiSessionName(date,x)).join(' | ')+'. L’utilisateur répond laquelle, ou quoi changer.'};
+ if(AI_PENDING.type==='modify_what')return {type:'modify_what',description:'Que modifier pour la séance '+aiSessionName(AI_PENDING.date,AI_PENDING.x)+' ? L’utilisateur répond l’heure, la durée ou le jour.'};
+ return {type:String(AI_PENDING.type||'pending'),description:''};}
+async function aiGeminiText(text){return aiGemini({text,today:iso(new Date()),sessions:aiUpcomingSessions(),context:aiDayContext(),history:AI_HISTORY.slice(-6),pending:aiPendingContext()});}
 async function aiGeminiPhoto(dataUrl){const m=String(dataUrl).match(/^data:([^;]+);base64,(.*)$/);if(!m)throw new Error('bad-image');
  return aiGemini({image:{mimeType:m[1],data:m[2]},today:iso(new Date())});}
-function aiHandleAiAction(r){
- if(r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Proposition IA');return true;}
+function aiHandleAiAction(r,sourceText){
+ if(r.action==='show_targets'){aiShowTargets();return true;}
+ if(r.action==='clarify'){
+  aiSay(r.reply||"Pouvez-vous préciser votre demande ?");
+  const opts=Array.isArray(r.options)?r.options.filter(Boolean).slice(0,4):[];
+  if(opts.length)aiActions(opts.map(o=>[o,()=>aiSendText(o)]));
+  return true;}
+ if(r.action==='reply'&&r.reply){aiSay(r.reply);return true;}
+ if(r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){
+  // Garde-fou : un plat composé ne doit jamais revenir écrasé en
+  // ingrédient générique, même si le modèle dérape.
+  const generic=r.foods.length===1&&Number(r.foods[0].grams||0)<=120
+   &&/poulet cuit|riz cuit|boeuf|dinde|saumon cuit/i.test(String(r.foods[0].name||''))
+   &&sourceText&&aiIsComposedDish(sourceText);
+  if(generic){aiSay("Je n'ai pas pu estimer ce plat complet avec certitude, et je préfère ne pas l'enregistrer comme un simple ingrédient. Décrivez-moi sa composition et les quantités approximatives et je l'enregistrerai.");return true;}
+  aiConfirmFoods(r.foods,'Proposition IA',sourceText);return true;}
  if((r.action==='edit_log'||r.action==='delete_log')&&r.name){
   const x=dayLogs().find(v=>aiNorm(v.n).includes(aiNorm(r.name)));
   if(!x){aiSay("Je ne trouve pas d'item « "+r.name+" » dans le journal du jour.");return true;}

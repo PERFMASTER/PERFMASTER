@@ -1,21 +1,25 @@
 // PERFMASTER — proxy IA Gemini (Cloudflare Pages Function)
 //
+// PRINCIPE DE ROUTAGE (2026-12-23) : Gemini est le cerveau principal
+// d'interprétation de l'assistant. N'importe quel utilisateur, avec
+// n'importe quels mots — formel, slang, fautes, sans accents, anglais
+// mélangé, phrase incomplète — doit être compris. Le parseur local du
+// navigateur ne sert que de repli rapide pour les cas évidents
+// (aliments simples strictement quantifiés, cibles) et hors-ligne; il
+// ne contredit jamais l'IA et ne produit aucune action sur une phrase
+// ambiguë. Toute phrase ambiguë, mal orthographiée ou nouvelle arrive
+// ici. Si l'intention reste incertaine, l'IA pose UNE question de
+// clarification utile (action "clarify") plutôt que « je n'ai pas
+// compris ». Confirmation avant toute écriture/suppression : côté app,
+// inchangée.
+//
 // La clé Gemini vit UNIQUEMENT côté serveur, dans le secret Cloudflare
-// GEMINI_API_KEY (Pages > Settings > Environment variables, chiffrée).
-// Elle n'apparaît jamais dans index.html ni dans le navigateur : une clé
-// « cachée » dans du code client reste visible par n'importe qui qui ouvre
-// les outils de développement, et elle peut alors être volée et utilisée
-// aux frais du propriétaire.
+// GEMINI_API_KEY. Elle n'apparaît jamais dans index.html ni dans le
+// navigateur. Sans secret, on répond 503 { error:"ai_not_configured" }
+// et le front retombe sur son parseur local + clarification.
 //
-// Configuration (dashboard Cloudflare) :
-//   Workers & Pages > perfmaster > Settings > Environment variables
-//   > Add variable : GEMINI_API_KEY = <clé>  (Encrypt / Secret)
-//   Optionnel : GEMINI_MODEL = gemini-2.0-flash (défaut ci-dessous)
-// Puis redéployer le projet Pages.
-//
-// Le front appelle POST /api/ai avec { text } ou { image: {mimeType, data} }.
-// Sans secret configuré, on répond 503 { error: "ai_not_configured" } et le
-// front retombe proprement sur son parseur local.
+// Le front appelle POST /api/ai avec { text, today, sessions, context,
+// history, pending } ou { image:{mimeType,data} }.
 
 const MAX_TEXT = 2000;
 const MAX_IMAGE_B64 = 6_000_000; // ~4,5 Mo d'image
@@ -27,43 +31,82 @@ function json(body, status = 200) {
   });
 }
 
-function systemPrompt(today, sessions, mode, dayContext) {
-  return `Tu es l'assistant de PERFMASTER, une app de nutrition et d'entraînement d'endurance.
+function systemPrompt(today, sessions, dayContext, history, pending) {
+  return `Tu es le cerveau d'interprétation de l'assistant PERFMASTER, une app de nutrition et d'entraînement d'endurance. Ton travail : comprendre ce que l'utilisateur veut, quelles que soient ses formulations — français formel ou informel québécois, slang, fautes d'orthographe, sans accents, anglais mélangé, abréviations (ajd, tantot, c tu, peu tu), phrase incomplète ou dictée vocale approximative. Ne dépends d'aucun mot-clé précis : raisonne sur l'intention.
 Date du jour : ${today}.
-Séances planifiées des 14 prochains jours (contexte, pour identifier une séance à supprimer/modifier) : ${JSON.stringify(sessions || [])}
-Contexte du jour (cibles, déjà enregistré, reste, dépense estimée) : ${JSON.stringify(context || {})}
-${mode === "advice" ? "MODE CONSEIL : le message est une QUESTION (ex. « c'est-tu une bonne idée de pas manger sur le vélo aujourd'hui pour perdre du poids », sans accents, français informel québécois). Réponds UNIQUEMENT en format 7 reply, avec un conseil professionnel, concret et chiffré à partir du contexte du jour. Ne traite JAMAIS une question comme un repas à enregistrer, même si elle contient « manger ». Ne recommande jamais de sauter le carburant pendant une séance pour perdre du poids : explique les glucides pendant l'effort, la récupération et où un déficit prudent peut se créer." : ""}
-Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, dans UN de ces formats :
+Séances planifiées des 14 prochains jours : ${JSON.stringify(sessions || [])}
+Contexte du jour (cibles, déjà enregistré, reste, dépense estimée) : ${JSON.stringify(dayContext || {})}
+Historique récent de la conversation (pour le contexte, ex. « déplace-la », « celui de tantôt », « oui mais à 18 h ») : ${JSON.stringify(history || [])}
+Question en attente de l'assistant, si l'utilisateur y répond : ${JSON.stringify(pending || null)}
 
-1. Enregistrer un repas (texte ou photo) :
-{"action":"log_food","foods":[{"name":"Riz cuit · 200 g","grams":200,"c":56,"p":5,"f":1}]}
-c/p/f = glucides/protéines/lipides en grammes pour la quantité indiquée. Estime les quantités si elles ne sont pas données.
-PLAT COMPOSÉ / RESTAURANT / MARQUE (ex. « bol poulet et fines herbes de Tim Hortons », burger, poutine, pizza, sandwich, sushi, rafraîchi/refresher ou boisson de marque, plat de restaurant; « enregistrer le bol… du Tim Hortons et un rafraîchi Tim moyen » = log_food avec le bol complet ET la boisson, deux items) : estime le PLAT COMPLET tel que servi, en UN item nommé avec le plat et la marque si elle est dite, ex. {"name":"Bol poulet et fines herbes (Tim Hortons)","grams":450,"c":55,"p":38,"f":16}. Macros réalistes pour une portion complète de restaurant (riz/pâtes/pain, sauce et gras de cuisson inclus) : un bol ou une assiette complète fait rarement moins de 400 kcal. N'écrase JAMAIS un plat composé en un seul ingrédient générique (jamais « poulet cuit 100 g » pour un bol au poulet). Si le plat est trop inconnu pour estimer honnêtement, choisis reply et demande sa composition et les quantités approximatives plutôt que d'inventer.
-Pour plan_session : time = heure de départ si l'utilisateur la dit (« à 10 h » -> "10:00", « à 14 h 30 » -> "14:30"), sinon null. « rouler 3 h à 10 h » = hours 3, time "10:00".
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, dans UN de ces formats. Ajoute toujours "intent" (mot court) et "confidence" (0 à 1). Si ta confiance est sous 0.6 ou si deux interprétations plausibles mènent à des actions différentes, choisis "clarify" avec une question courte et précise, jamais une action devinée.
 
-2. Créer une séance planifiée :
-{"action":"plan_session","date":"YYYY-MM-DD","time":"HH:MM ou null","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
-zone = 1 à 5 si mentionnée, sinon 2. Résous TOUJOURS la date dite à partir de la date du jour ci-dessus, jamais la date du jour par défaut si une autre date est dite : « demain » = jour+1, « après-demain » = jour+2, « dans 2 jours » = jour+2, un jour de semaine (« vendredi ») = sa prochaine occurrence, « le 28 » = le 28 du mois courant (mois suivant s'il est déjà passé), « ce soir »/« ce matin »/« aujourd'hui » = date du jour. Sans aucune date dite, date = date du jour. Exemple : si la date du jour est 2026-12-23 (mercredi), « demain zone 2 3 h à 10 h » -> date "2026-12-24", time "10:00", hours 3; « vendredi 1 h zone 1 » -> date "2026-12-25"; « le 28, 4 h zone 2 » -> date "2026-12-28".
+1. Enregistrer un repas ou une boisson, quelle que soit la formulation (« j'ai mangé », « enregistrer le bol… », « lunch was… », « 2 toasts au beurre de pinottes », photo) :
+{"action":"log_food","intent":"log_food","confidence":0.9,"foods":[{"name":"Riz cuit · 200 g","grams":200,"c":56,"p":5,"f":1}]}
+c/p/f = glucides/protéines/lipides en grammes pour la quantité indiquée. Estime les quantités raisonnables si elles ne sont pas données, en le reflétant dans le nom.
+PLAT COMPOSÉ / RESTAURANT / MARQUE (bol, burger, poutine, pizza, sandwich, sushi, boisson de marque, n'importe quel plat servi complet, avec ou sans marque nommée) : estime le PLAT COMPLET tel que servi, en UN item nommé avec le plat et la marque si elle est dite, ex. {"name":"Bol poulet et fines herbes (Tim Hortons)","grams":450,"c":55,"p":38,"f":16}. Macros réalistes de portion complète (féculent, sauce, gras de cuisson inclus); un plat complet fait rarement moins de 400 kcal. N'écrase JAMAIS un plat en un seul ingrédient générique (jamais « poulet cuit 100 g » pour un bol au poulet). Plusieurs items si l'utilisateur en nomme plusieurs (plat + boisson). Si le plat est vraiment trop inconnu pour estimer honnêtement, choisis clarify et demande sa composition.
 
-3. Supprimer une séance planifiée (« supprime l'entraînement planifié ce matin », « annule la séance de demain ») :
-{"action":"delete_session","date":"YYYY-MM-DD","sport":"bike|run|strength|swim|ski ou null","period":"morning|afternoon|evening ou null"}
-Résous la date comme pour plan_session (« ce matin »/« aujourd'hui » = date du jour, period "morning"). Utilise le contexte des séances ci-dessus pour choisir date/sport/period; si aucune séance ne correspond, réponds quand même delete_session avec la date dite : l'app le dira honnêtement.
+2. Planifier une séance, quelle que soit la formulation (« je vais rouler… », « demain gros bloc », « add a ride friday », « muscu tantôt 1 h ») :
+{"action":"plan_session","intent":"plan_session","confidence":0.9,"date":"YYYY-MM-DD","time":"HH:MM ou null","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
+Résous la date à partir de la date du jour : demain, après-demain, dans X jours, jour de semaine = prochaine occurrence, « le 28 », ce soir/ce matin/tantôt = aujourd'hui. Sans date dite, aujourd'hui. time = heure de départ si dite, sinon null. hours estimé si non dit mais déductible; sinon clarify. zone 1 à 5 si mentionnée, sinon 2.
 
-4. Modifier / déplacer une séance planifiée (« déplace la séance de demain à 14 h », « mets la sortie de vendredi à 1 h 30 », « déplace l'entraînement de ce matin à demain ») :
-{"action":"modify_session","date":"YYYY-MM-DD","sport":"... ou null","period":"... ou null","new_time":"HH:MM ou null","new_hours":1.5,"new_date":"YYYY-MM-DD ou null"}
-date = jour de la séance visée; new_time/new_hours/new_date = seulement ce qui change, sinon null.
+3. Supprimer une séance planifiée, quelle que soit la formulation (« supprime », « annule », « enlève-moi ça », « cancel tomorrow's ride », « je ferai pas celle de ce matin ») :
+{"action":"delete_session","intent":"delete_session","confidence":0.9,"date":"YYYY-MM-DD","sport":"bike|run|strength|swim|ski ou null","period":"morning|afternoon|evening ou null"}
+Utilise les séances ci-dessus pour identifier la bonne; si aucune ne correspond, réponds quand même avec la date dite, l'app le dira honnêtement. Si plusieurs correspondent et que rien ne les départage, clarify en les nommant.
 
-5. Modifier un item déjà enregistré (retrouve-le par son nom) :
-{"action":"edit_log","name":"banane","c":27,"p":1,"f":0}
-Ne mets que les macros à changer.
+4. Modifier/déplacer une séance planifiée (heure, durée ou jour; « déplace-la à 18h20 », « mets-la plus courte », « push it to friday ») :
+{"action":"modify_session","intent":"modify_session","confidence":0.9,"date":"YYYY-MM-DD","sport":"... ou null","period":"... ou null","new_time":"HH:MM ou null","new_hours":1.5,"new_date":"YYYY-MM-DD ou null"}
+date = jour de la séance visée; seuls les champs qui changent sont remplis. Tiens compte de l'historique et de la question en attente pour savoir de quelle séance il s'agit.
 
-6. Supprimer un item enregistré :
-{"action":"delete_log","name":"banane"}
+5. Modifier ou supprimer un item déjà enregistré (retrouve-le par son nom) :
+{"action":"edit_log","intent":"edit_log","confidence":0.9,"name":"banane","c":27,"p":1,"f":0}
+{"action":"delete_log","intent":"delete_log","confidence":0.9,"name":"banane"}
 
-7. Réponse simple (question sur les cibles, conseils généraux, incompréhension) :
-{"action":"reply","reply":"..."}
+6. Demande des cibles / du reste du jour (« mes cibles », « il me reste combien », « how much left ») :
+{"action":"show_targets","intent":"targets","confidence":0.95}
+L'app affichera les chiffres exacts; ne les invente pas toi-même.
 
-Règles : français professionnel, court et concret, vouvoiement dans les replies. Aucun slang : jamais « logger/loggé », dire « enregistrer/enregistré ». N'invente jamais de données médicales. Si le message est ambigu, choisis reply et pose une question courte.`;
+7. Question ou demande de conseil, quelle que soit la formulation (« c tu une bonne idee de pas manger sur le velo ajd pour perdre du poids », « should I eat more before tomorrow », « quoi manger après ») :
+{"action":"reply","intent":"advice","confidence":0.9,"reply":"..."}
+Conseil professionnel, concret et chiffré à partir du contexte du jour. Ne traite JAMAIS une question comme un repas à enregistrer, même si elle contient « manger ». Ne recommande jamais de sauter le carburant pendant une séance pour perdre du poids : glucides pendant l'effort, récupération, déficit prudent hors séances clés. N'invente jamais de données médicales.
+
+8. Ambigu, incomplet ou incompréhensible malgré le contexte :
+{"action":"clarify","intent":"clarify","confidence":0.4,"reply":"Question courte et précise qui débloque, avec un exemple si utile.","options":["Choix 1","Choix 2"]}
+options = 2 à 4 réponses courtes que l'utilisateur peut toucher, formulées comme s'il les disait. Ne dis jamais seulement « je n'ai pas compris ».
+
+Règles : français professionnel, court et concret, vouvoiement dans les replies. Aucun slang de ta part : jamais « logger/loggé », dire « enregistrer/enregistré ». L'utilisateur, lui, peut écrire comme il veut.`;
+}
+
+const ALLOWED = ["log_food", "plan_session", "delete_session", "modify_session", "edit_log", "delete_log", "show_targets", "reply", "clarify"];
+
+function sanitize(action) {
+  if (!action || typeof action !== "object" || !ALLOWED.includes(action.action)) return null;
+  const conf = Number(action.confidence);
+  // Confiance basse sur une action qui écrit/supprime : clarifier plutôt
+  // que deviner. La confirmation côté app reste de toute façon requise.
+  if (Number.isFinite(conf) && conf < 0.55 && !["reply", "clarify", "show_targets"].includes(action.action)) {
+    return { action: "clarify", intent: "clarify", confidence: conf,
+      reply: "Je veux être sûr de bien comprendre avant de modifier quoi que ce soit. Pouvez-vous préciser : s'agit-il d'enregistrer un repas, de planifier une séance, ou de modifier/supprimer une séance existante ?",
+      options: ["Enregistrer un repas", "Planifier une séance", "Modifier une séance", "Supprimer une séance"] };
+  }
+  if (action.action === "log_food") {
+    if (!Array.isArray(action.foods) || !action.foods.length) return null;
+    action.foods = action.foods.slice(0, 20).map((x) => ({
+      name: String(x?.name || "Aliment").slice(0, 90),
+      grams: Math.max(0, Math.min(5000, Number(x?.grams) || 0)),
+      c: Math.max(0, Math.min(2000, Number(x?.c) || 0)),
+      p: Math.max(0, Math.min(1000, Number(x?.p) || 0)),
+      f: Math.max(0, Math.min(1000, Number(x?.f) || 0)),
+    })).filter((x) => x.c + x.p + x.f > 0);
+    if (!action.foods.length) return null;
+  }
+  if (action.action === "clarify") {
+    action.reply = String(action.reply || "Pouvez-vous préciser votre demande ?").slice(0, 600);
+    action.options = Array.isArray(action.options)
+      ? action.options.slice(0, 4).map((o) => String(o).slice(0, 60)).filter(Boolean) : [];
+  }
+  if (action.action === "reply") action.reply = String(action.reply || "").slice(0, 1500);
+  return action;
 }
 
 export async function onRequestPost(context) {
@@ -87,11 +130,21 @@ export async function onRequestPost(context) {
         label: String(x?.label || "").slice(0, 60),
       }))
     : [];
-  const mode = body.mode === "advice" ? "advice" : "action";
   const dayContext = body.context && typeof body.context === "object" ? body.context : {};
-  const parts = [{ text: systemPrompt(today, sessions, mode, dayContext) }];
+  const history = Array.isArray(body.history)
+    ? body.history.slice(-6).map((x) => ({
+        role: x?.role === "assistant" ? "assistant" : "user",
+        text: String(x?.text || "").slice(0, 300),
+      })).filter((x) => x.text)
+    : [];
+  const pending = body.pending && typeof body.pending === "object"
+    ? { type: String(body.pending.type || "").slice(0, 40),
+        description: String(body.pending.description || "").slice(0, 400) }
+    : null;
+
+  const parts = [{ text: systemPrompt(today, sessions, dayContext, history, pending) }];
   if (typeof body.text === "string" && body.text.trim()) {
-    parts.push({ text: "Message de l'athlète : " + body.text.slice(0, MAX_TEXT) });
+    parts.push({ text: "Message de l'utilisateur : " + body.text.slice(0, MAX_TEXT) });
   }
   if (body.image && typeof body.image.data === "string") {
     if (body.image.data.length > MAX_IMAGE_B64) return json({ error: "image_too_large" }, 413);
@@ -126,19 +179,20 @@ export async function onRequestPost(context) {
   const text = data?.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "";
   let action;
   try { action = JSON.parse(text); }
-  catch { return json({ action: "reply", reply: text.slice(0, 500) || "Je n'ai pas compris." }); }
-
-  if (mode === "advice" && action?.action !== "reply") {
-    return json({ action: "reply", reply: action?.reply || "Non, ne sautez pas le carburant pendant la séance : les glucides pendant l'effort protègent la qualité et la récupération. Visez vos cibles du jour et créez tout déficit prudemment hors des séances clés." });
+  catch {
+    return json({ action: "clarify", intent: "clarify", confidence: 0.3,
+      reply: text.slice(0, 500) || "Pouvez-vous reformuler en une phrase courte ? Par exemple ce que vous avez mangé, la séance à planifier, ou votre question.",
+      options: ["Enregistrer un repas", "Planifier une séance", "Mes cibles du jour"] });
   }
-  const allowed = ["log_food", "plan_session", "delete_session", "modify_session", "edit_log", "delete_log", "reply"];
-  if (!action || !allowed.includes(action.action)) {
-    return json({ action: "reply", reply: "Je n'ai pas compris. Essayez par exemple « j'ai mangé… », « demain zone 2, 3 h » ou « supprime l'entraînement planifié ce matin »." });
+  const clean = sanitize(action);
+  if (!clean) {
+    return json({ action: "clarify", intent: "clarify", confidence: 0.3,
+      reply: "Je veux être sûr de bien comprendre. S'agit-il d'enregistrer un repas, de planifier ou modifier une séance, ou d'une question sur vos cibles ?",
+      options: ["Enregistrer un repas", "Planifier une séance", "Modifier une séance", "Mes cibles du jour"] });
   }
-  return json(action);
+  return json(clean);
 }
 
 export async function onRequestGet(context) {
-  // Test rapide : GET /api/ai -> { ok:true, configured:true/false }
   return json({ ok: true, service: "perfmaster-ai", configured: !!context.env.GEMINI_API_KEY });
 }
