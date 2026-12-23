@@ -889,20 +889,38 @@ async function notifyPerfmaster(title,body,tag){
   const reg=await navigator.serviceWorker.ready;
   await reg.showNotification(title,{body,icon:'./icon.svg',tag:tag||'perfmaster',data:{url:'./'}});return true;
  }catch(e){console.warn('Notification',e);return false;}}
-let MEAL_REMINDER_TIMER=null;const MEAL_REMINDERS_SENT=new Set();const TRAINING_REMINDERS_SENT=new Set();
+let MEAL_REMINDER_TIMER=null;
+/* Registre PERSISTANT des rappels déjà affichés (localStorage) : sans lui,
+   le Set en mémoire se réinitialisait à chaque ouverture et la notification
+   de préparation repartait à chaque lancement pendant sa fenêtre de 2 h. */
+const REMINDERS_SHOWN_KEY='perfmaster_reminders_shown_v1';
+function remindersShown(){try{const o=JSON.parse(localStorage.getItem(REMINDERS_SHOWN_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
+function reminderAlreadyShown(key){return !!remindersShown()[key]}
+function claimReminder(key){
+ const shown=remindersShown();if(shown[key])return false;
+ const cutoff=Date.now()-14*86400000;
+ for(const k of Object.keys(shown))if(!(shown[k]>cutoff))delete shown[k];
+ shown[key]=Date.now();
+ try{localStorage.setItem(REMINDERS_SHOWN_KEY,JSON.stringify(shown))}catch(e){}
+ return true;
+}
 function scheduleMealReminders(){
  clearTimeout(MEAL_REMINDER_TIMER);
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const lead=Math.max(0,Number(CFG.mealReminderMin)||15);
- const tick=()=>{
+ const tick=async()=>{
   try{
+   /* Si le push serveur est actif, c'est lui qui envoie (app fermée ou
+      ouverte) : les rappels locaux ne servent qu'en repli, sinon doublon. */
+   try{const reg=await navigator.serviceWorker.ready;
+    if(reg.pushManager&&await reg.pushManager.getSubscription()){
+     MEAL_REMINDER_TIMER=setTimeout(tick,30000);return;}}catch(e){}
    const today=iso(new Date());
    if(CFG.mealReminders!==false&&$('day').value===today&&PLAN&&Array.isArray(PLAN.ev)){
     const now=new Date().getHours()*60+new Date().getMinutes(),logs=dayLogs();
     PLAN.ev.forEach(e=>{
      const key=today+':'+e.id;
-     if(e.t-lead<=now&&now<e.t&&!mealIsLogged(e.id,logs)&&!MEAL_REMINDERS_SENT.has(key)){
-      MEAL_REMINDERS_SENT.add(key);
+     if(e.t-lead<=now&&now<e.t&&!mealIsLogged(e.id,logs)&&claimReminder('meal:'+key)){
       notifyPerfmaster('🍽️ '+e.label+' à '+fm(e.t),'Dans '+Math.max(0,e.t-now)+' min · C '+e.c+' g · P '+e.p+' g · '+e.kcal+' kcal','meal-'+key);
      }});
    }
@@ -915,8 +933,7 @@ function scheduleMealReminders(){
     const logs2=dayLogs(),recMeal=PLAN.ev.find(e=>e.rec||e.type==='rec'||e.type==='bkrec');
     sessionList(today).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>=1).forEach(x=>{
      const end=tm(x.cfg.ride||'09:30')+Number(x.cfg.dur)*60,key='post:'+today+':'+x.id;
-     if(nowMin>=end+15&&nowMin<end+75&&!TRAINING_REMINDERS_SENT.has(key)&&!(recMeal&&mealIsLogged(recMeal.id,logs2))){
-      TRAINING_REMINDERS_SENT.add(key);
+     if(nowMin>=end+15&&nowMin<end+75&&!(recMeal&&mealIsLogged(recMeal.id,logs2))&&claimReminder(key)){
       const kg=Number($('kg')?.value)||62;
       notifyPerfmaster('🥤 Récupération','Glucides + ≈ '+Math.round(.3*kg)+' g de protéines dans l’heure, eau + sodium. Ne retarde pas le ravitaillement.','post-'+key);
      }});
@@ -927,8 +944,7 @@ function scheduleMealReminders(){
      const early=start<480;
      const fireDay=early?addD(dayKey,-1):dayKey, fireMin=early?1200:start-60;
      const key='prep:'+dayKey+':'+x.id+':'+start;
-     if(fireDay===today&&nowMin>=fireMin&&nowMin<fireMin+120&&!TRAINING_REMINDERS_SENT.has(key)){
-      TRAINING_REMINDERS_SENT.add(key);
+     if(fireDay===today&&nowMin>=fireMin&&nowMin<fireMin+120&&claimReminder(key)){
       const when=early?'demain à '+fm(start):'à '+fm(start)+' (dans ~1 h)';
       notifyPerfmaster('🎒 Préparation · '+sportLabel(c.sport).replace(/^\S+\s/,'')+' '+when,prepAdvice(c,Number($('kg')?.value)||62),'prep-'+key);
      }
@@ -1327,7 +1343,7 @@ function buildPushReminders(){
     url:'./',tag:'meal-'+sel+'-'+e.id});
   });
  }
- return out.filter(r=>r.sendAt>now-5*60000);
+ return out.filter(r=>r.sendAt>now);
 }
 let PUSH_SYNC_TIMER=null;
 function syncPushReminders(){
@@ -1337,7 +1353,14 @@ function syncPushReminders(){
    if(!('Notification' in window)||Notification.permission!=='granted')return;
    const reg=await navigator.serviceWorker.ready;
    if(!reg.pushManager||!(await reg.pushManager.getSubscription()))return;
-   await fetch('/api/push/reminders',{method:'POST',headers:pushAuthHeaders(),body:JSON.stringify({reminders:buildPushReminders()})});
+   const reminders=buildPushReminders();
+   /* Ne pas resynchroniser une liste identique à chaque ouverture/render :
+      signature mémorisée, resync forcée seulement après 6 h. */
+   const sig=JSON.stringify(reminders.map(r=>[r.dedupeKey,r.sendAt,r.title,r.body]));
+   let last=null;try{last=JSON.parse(localStorage.getItem('perfmaster_push_sync_sig')||'null')}catch(e){}
+   if(last&&last.sig===sig&&Date.now()-last.at<6*3600000)return;
+   const res=await fetch('/api/push/reminders',{method:'POST',headers:pushAuthHeaders(),body:JSON.stringify({reminders})});
+   if(res.ok){try{localStorage.setItem('perfmaster_push_sync_sig',JSON.stringify({sig,at:Date.now()}))}catch(e){}}
   }catch(e){console.warn('Sync rappels push',e)}
  },1500);
 }
