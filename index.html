@@ -1826,6 +1826,64 @@ window.addEventListener('unhandledrejection',e=>{console.error('Action PERFMASTE
 const aiNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/,/g,'.');
 const aiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let AI_GREETED=false,AI_PENDING=null;
+/* Français informel sans accents / orthographe approximative (Gabriel écrit vite) */
+function aiLoose(raw){let t=' '+aiNorm(raw).replace(/['’]/g,' ')+' ';
+ t=t.replace(/\bajd\b/g,' aujourd hui ').replace(/\bide+e+\b/g,' idee ')
+  .replace(/\bpeu tu\b/g,' peux tu ').replace(/\bc tu\b/g,' est ce que ')
+  .replace(/\bplutot\b/g,' plutot ').replace(/\btantot\b/g,' tantot ')
+  .replace(/\brafraichi\b/g,' rafraichi ').replace(/\s+/g,' ');
+ return t;}
+function aiIsQuestion(raw){const t=aiLoose(raw);
+ if(/\b(enregistre|enregistrer|ajoute|ajouter|supprime|supprimer|deplace|deplacer|planifie|planifier)\b/.test(t)&&!/\?/.test(raw)&&!/bonne idee|devrais|est ce que/.test(t))return false;
+ return /\?\s*$/.test(String(raw).trim())
+  ||/\b(est ce que|est ce|devrais je|dois je|faut il|vaut il|bonne idee|mauvaise idee|pourquoi|comment|quand|combien|quel|quelle|quels|quelles|peux tu me dire|tu penses|tu conseilles|conseil|avis)\b/.test(t)
+  ||/^\s*(c|ca) (tu|est tu)\b/.test(t);}
+function aiDayContext(){try{if(!PLAN)render();const P=PLAN,logs=dayLogs();
+ const got=logs.reduce((a,l)=>({c:a.c+(+l.c||0),p:a.p+(+l.p||0),f:a.f+(+l.f||0)}),{c:0,p:0,f:0});
+ return {targets:P?P.tgt:null,logged:{kcal:Math.round(got.c*4+got.p*4+got.f*9),c:Math.round(got.c),p:Math.round(got.p),f:Math.round(got.f)},
+  remaining:P?{kcal:Math.max(0,P.tgt.kcal-Math.round(got.c*4+got.p*4+got.f*9)),c:Math.max(0,Math.round(P.tgt.c-got.c)),p:Math.max(0,Math.round(P.tgt.p-got.p)),f:Math.max(0,Math.round(P.tgt.f-got.f))}:null,
+  mode72h:P?.nutrition72h?.modeLabel||null,expenditure:P?.EE||null};}catch(e){return {};}}
+function aiAdviceFallback(raw){const t=aiLoose(raw),ctx=aiDayContext();
+ if(/pas manger|sans manger|a jeun|ne pas manger|skip.*(glucides|manger)|perdre du poids|perte de poids/.test(t)){
+  return "Non, ce n'est pas une bonne idée de ne pas manger sur le vélo pour perdre du poids. Pendant la séance, les glucides protègent la qualité de l'effort et la récupération; les couper crée surtout de la fatigue, une faim compensatoire après et un risque de disponibilité énergétique trop basse."
+  +(ctx.remaining?" Aujourd'hui, il vous reste environ "+ctx.remaining.c+" g de glucides et "+ctx.remaining.kcal+" kcal à vos cibles : visez-les, avec des glucides pendant la sortie selon sa durée (environ 45 à 90 g/h), puis un repas de récupération complet.":" Visez vos cibles du jour, avec des glucides pendant la sortie selon sa durée (environ 45 à 90 g/h), puis un repas de récupération complet.")
+  +" Si un déficit est souhaité, il se crée prudemment hors des séances clés, jamais en sautant le carburant de l'entraînement.";}
+ return "Je n'ai pas pu joindre le service de conseil pour le moment."
+  +(ctx.remaining?" Repère du jour : il vous reste environ "+ctx.remaining.c+" g de glucides, "+ctx.remaining.p+" g de protéines et "+ctx.remaining.kcal+" kcal à vos cibles.":"")
+  +" Reformulez la question ou réessayez dans un instant; je ne vais pas la traiter comme un repas à enregistrer.";}
+async function aiAnswerQuestion(text){
+ const r=await aiGeminiText(text,'advice').catch(()=>null);
+ if(r&&r.reply){aiSay(r.reply);return;}
+ aiSay(aiAdviceFallback(text));}
+/* Réponse à une question en attente (choix de séance / quoi modifier) */
+function aiHandlePending(raw){if(!AI_PENDING)return false;const t=aiLoose(raw);
+ if(/\b(annule|annuler|laisse faire|oublie|non)\b/.test(t)&&!/\d\s*h/.test(t)){AI_PENDING=null;aiSay('D’accord, aucune modification n’a été apportée.');return true;}
+ const pend=AI_PENDING;
+ const timeM=t.match(/\b(\d{1,2})\s*h\s*(\d{2})\b/)||t.match(/(?:a|vers|pour|de)\s*(\d{1,2})\s*h\b/);
+ const durM=t.match(/(?:duree|pendant|mets|mettre|passe)\D{0,12}(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+ const dateM=aiParseDate(t);
+ if(pend.type==='choose_session'){
+  let pick=null;
+  const ord=/premier|premiere|\b1\b/.test(t)?0:/deuxieme|\b2\b/.test(t)?1:/troisieme|\b3\b/.test(t)?2:null;
+  if(ord!=null)pick=pend.found[ord];
+  if(!pick)pick=pend.found.find(({date,x})=>{const n=aiLoose(aiSessionName(date,x));
+    return t.split(' ').filter(w=>w.length>3).some(w=>n.includes(w));});
+  if(!pick&&(timeM||durM||dateM)&&pend.found.length)pick=pend.found[pend.found.length-1];
+  if(!pick)return false;
+  AI_PENDING=null;
+  const opts=Object.assign({},pend.opts);
+  if(timeM&&Number(timeM[1])>=5)opts.newTime=String(Number(timeM[1])).padStart(2,'0')+':'+String(Number(timeM[2]||0)).padStart(2,'0');
+  if(durM)opts.newHours=Math.round((parseFloat(durM[1])+(durM[2]?Number(durM[2])/60:0))*100)/100;
+  return aiConfirmSessionIntent(pend.kind,pick.date,pick.x,opts);}
+ if(pend.type==='modify_what'){
+  const opts=Object.assign({},pend.opts);let got=false;
+  if(timeM&&Number(timeM[1])>=5){opts.newTime=String(Number(timeM[1])).padStart(2,'0')+':'+String(Number(timeM[2]||0)).padStart(2,'0');got=true;}
+  if(durM&&!/deplace/.test(t)){opts.newHours=Math.round((parseFloat(durM[1])+(durM[2]?Number(durM[2])/60:0))*100)/100;got=true;}
+  if(dateM&&dateM!==pend.date&&/demain|vendredi|lundi|mardi|mercredi|jeudi|samedi|dimanche|le \d/.test(t)){opts.newDate=dateM;got=true;}
+  if(!got)return false;
+  AI_PENDING=null;
+  return aiConfirmSessionIntent('modify',pend.date,pend.x,opts);}
+ return false;}
 function aiToggle(force){const p=$('aiPanel');const on=force===undefined?!p.classList.contains('on'):!!force;
  p.classList.toggle('on',on);
  if(on){if(!AI_GREETED){AI_GREETED=true;aiSay("Bonjour. Indiquez-moi ce que vous avez mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), votre séance (« je vais rouler 3 h à 10 h en zone 2 »), envoyez une photo de votre repas, ou demandez vos cibles du jour. Vous pouvez aussi me demander de supprimer ou de modifier une séance planifiée.");}
@@ -1842,6 +1900,8 @@ function aiQuick(prefix){const i=$('aiInput');i.value=prefix;i.focus();}
 function aiSend(){const i=$('aiInput');const t=i.value.trim();if(!t)return;i.value='';aiSendText(t);}
 async function aiSendText(text){aiMe(text);
  try{
+  if(aiHandlePending(text))return;
+  if(aiIsQuestion(text)){await aiAnswerQuestion(text);return;}
   // Plat composé / restaurant / marque : jamais le parseur local, qui
   // écraserait le plat en ingrédient générique (ex. bol Tim Hortons ->
   // « poulet cuit 100 g »). Estimation du plat complet par l'IA serveur,
@@ -1849,7 +1909,9 @@ async function aiSendText(text){aiMe(text);
   if(aiIsComposedDish(text)){
    aiSay('J’estime ce plat complet…');
    const r=await aiGeminiText(text).catch(()=>null);
-   if(r&&r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Estimation du plat',text);return;}
+   const generic=r&&Array.isArray(r.foods)&&r.foods.length===1&&Number(r.foods[0].grams||0)<=120
+    &&/poulet cuit|riz cuit|boeuf|dinde|saumon cuit/i.test(String(r.foods[0].name||''));
+   if(r&&r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length&&!generic){aiConfirmFoods(r.foods,'Estimation du plat',text);return;}
    if(r&&r.reply){aiSay(r.reply);return;}
    aiSay("Je n'ai pas pu estimer ce plat pour le moment, et je préfère ne pas inventer une quantité. Décrivez-moi sa composition et les quantités approximatives (ex. « bol de riz 250 g, poulet 150 g, légumes, sauce ») et je l'enregistrerai.");
    return;}
@@ -1891,7 +1953,7 @@ function aiUpcomingSessions(){const out=[];const base=new Date();base.setHours(1
   const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   sessionList(k).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>out.push({date:k,time:x.cfg.ride||null,sport:x.cfg.sport||'bike',hours:Number(x.cfg.dur),label:x.label||''}));}
  return out;}
-async function aiGeminiText(text){return aiGemini({text,today:iso(new Date()),sessions:aiUpcomingSessions()});}
+async function aiGeminiText(text,mode){return aiGemini({text,mode:mode||'action',today:iso(new Date()),sessions:aiUpcomingSessions(),context:aiDayContext()});}
 async function aiGeminiPhoto(dataUrl){const m=String(dataUrl).match(/^data:([^;]+);base64,(.*)$/);if(!m)throw new Error('bad-image');
  return aiGemini({image:{mimeType:m[1],data:m[2]},today:iso(new Date())});}
 function aiHandleAiAction(r){
@@ -1936,12 +1998,12 @@ const AI_NUMS={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,demi:.5,demie:.5}
    -> « poulet cuit 100 g »). Ils sont estimés en plat complet par l'IA
    serveur, avec confirmation. Les aliments simples quantifiés
    (« 200 g de riz, 150 g de poulet ») restent locaux et instantanés. */
-function aiIsComposedDish(raw){const t=' '+aiNorm(raw).replace(/'/g,' ')+' ';
- if(!/mange|bu|consomme|dejeune|dine|soupe|commande|pris|achete/.test(t))return false;
- const brands=/tim hortons|mcdonald|mcdo\b|subway|burger king|\bkfc\b|a&w|st[- ]hubert|saint[- ]hubert|scores|la cage|pizza hut|domino|starbucks|second cup|dunkin|couche[- ]tard|harvey|wendy|taco bell|poulet rouge|thaizone|sushi shop|boston pizza|east side mario|baton rouge|scores|madisons|benny|valentine|chez (le|la|les|un|une)\b|restaurant|\bresto\b|cantine|food truck/;
+function aiIsComposedDish(raw){const t=aiLoose(raw);
+ if(!/mange|bu|consomme|dejeune|dine|soupe|commande|pris|achete|enregistre|enregistrer|ajoute|ajouter|note|noter|inscris|mets|rafraichi|refresher/.test(t))return false;
+ const brands=/tim hortons|\btim\b|rafraichi|refresher|mcdonald|mcdo\b|subway|burger king|\bkfc\b|a&w|st[- ]hubert|saint[- ]hubert|scores|la cage|pizza hut|domino|starbucks|second cup|dunkin|couche[- ]tard|harvey|wendy|taco bell|poulet rouge|thaizone|sushi shop|boston pizza|east side mario|baton rouge|scores|madisons|benny|valentine|chez (le|la|les|un|une)\b|restaurant|\bresto\b|cantine|food truck/;
  if(brands.test(t))return true;
  if(/\d+\s*(g|grammes?)\b/.test(t)&&aiParseFoods(raw).length&&!/burger|pizza|poutine|sushi|burrito|sandwich|wrap/.test(t))return false;
- const dishes=/\bbol\b|burger|hamburger|cheeseburger|sandwich|wrap|poutine|pizza|sushi|burrito|tacos?\b|quesadilla|pad thai|ramen|pho\b|curry|lasagne|spaghetti|carbonara|bolognaise|salade (composee|cesar|au poulet|de pates)|poke|bibimbap|shawarma|gyros|kebab|hot[- ]dog|club sandwich|grilled cheese|macaroni|chili con carne|boeuf bourguignon|poulet (au beurre|tikka|general tao)|general tao|filet de poisson pane|fish and chips|brunch|buffet|menu du jour|plat du jour|assiette/;
+ const dishes=/\bbol\b|rafraichi|refresher|limonade|cafe glace|latte|cappuccino|frappuccino|boisson|burger|hamburger|cheeseburger|sandwich|wrap|poutine|pizza|sushi|burrito|tacos?\b|quesadilla|pad thai|ramen|pho\b|curry|lasagne|spaghetti|carbonara|bolognaise|salade (composee|cesar|au poulet|de pates)|poke|bibimbap|shawarma|gyros|kebab|hot[- ]dog|club sandwich|grilled cheese|macaroni|chili con carne|boeuf bourguignon|poulet (au beurre|tikka|general tao)|general tao|filet de poisson pane|fish and chips|brunch|buffet|menu du jour|plat du jour|assiette/;
  if(dishes.test(t))return true;
  // « j'ai mangé du X » sans quantité ni aliment simple reconnu : laisser
  // l'IA estimer plutôt que le parseur inventer 100 g.
@@ -1972,7 +2034,13 @@ function aiPersistSessions(date){const list=sessionList(date);
  if($('day').value===date)loadDay();
  render();try{cal();}catch(e){}try{syncPushReminders();}catch(e){}}
 function aiSessionIntent(kind,opts){
- const found=aiFindSessions(opts);
+ let found=aiFindSessions(opts);
+ if(opts.soon&&found.length>1){const today=iso(new Date()),nowMin=new Date().getHours()*60+new Date().getMinutes();
+  const mins=x=>{const m=String(x.cfg.ride||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):0;};
+  let up=found.filter(({date,x})=>date===today&&mins(x)>=nowMin-30);
+  if(!up.length)up=found.filter(({date,x})=>date===today&&mins(x)>=17*60);
+  if(!up.length&&found.some(({date})=>date===today))up=[found.filter(({date})=>date===today).sort((a,b)=>mins(b.x)-mins(a.x))[0]];
+  if(up.length)found=up;}
  const dlabel=opts.date?new Date(opts.date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}):null;
  if(!found.length){
   aiSay('Je ne trouve aucune séance planifiée'+(dlabel?' le '+dlabel:' dans les 14 prochains jours')
@@ -1980,12 +2048,13 @@ function aiSessionIntent(kind,opts){
    +'. Vérifiez la date dans le calendrier, ou dites-moi un autre jour, par exemple « demain » ou « vendredi ».');
   return true;}
  if(found.length>1){
-  aiSay('Plusieurs séances correspondent. Laquelle souhaitez-vous '+(kind==='delete'?'supprimer':'modifier')+' ?');
+  AI_PENDING={type:'choose_session',kind,opts,found:found.slice(0,6)};
+  aiSay('Plusieurs séances correspondent. Laquelle souhaitez-vous '+(kind==='delete'?'supprimer':'modifier')+' ? Touchez-la ci-dessous ou répondez en texte.');
   aiActions(found.slice(0,6).map(({date,x})=>[aiSessionName(date,x),
    ()=>aiConfirmSessionIntent(kind,date,x,opts)]).concat([['Annuler',()=>aiSay('D’accord, aucune modification n’a été apportée.')]]));
   return true;}
  return aiConfirmSessionIntent(kind,found[0].date,found[0].x,opts);}
-function aiConfirmSessionIntent(kind,date,x,opts){
+function aiConfirmSessionIntent(kind,date,x,opts){AI_PENDING=null;
  const name=aiSessionName(date,x);
  if(kind==='delete'){
   aiSay('Supprimer la séance planifiée : '+name+' ? Les repas et la fenêtre 72 h seront recalculés.');
@@ -2002,6 +2071,7 @@ function aiConfirmSessionIntent(kind,date,x,opts){
  if(opts.newHours)changes.push('durée '+opts.newHours+' h');
  if(opts.newDate&&opts.newDate!==date)changes.push('déplacée au '+new Date(opts.newDate+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}));
  if(!changes.length){
+  AI_PENDING={type:'modify_what',date,x,opts};
   aiSay('Que souhaitez-vous modifier pour la séance '+name+' ? Par exemple : « déplace-la à 14 h », « mets-la à 1 h 30 » ou « déplace-la à demain ».');
   return true;}
  aiSay('Modifier la séance '+name+' : '+changes.join(', ')+' ?');
@@ -2018,7 +2088,7 @@ function aiConfirmSessionIntent(kind,date,x,opts){
    aiSay('Séance modifiée ✓ '+aiSessionName(target,x)+'. Les repas autour et la fenêtre 72 h sont recalculés.');}],
   ['Non, annuler',()=>aiSay('D’accord, aucune modification n’a été apportée.')]]);
  return true;}
-function aiParseSessionIntent(raw){const t=aiNorm(raw);
+function aiParseSessionIntent(raw){const t=aiLoose(raw);
  const isDelete=/\b(supprime|supprimer|enleve|enlever|retire|retirer|annule|annuler|efface|effacer)\b/.test(t);
  const isModify=/\b(modifie|modifier|deplace|deplacer|reporte|reporter|avance|avancer|remets|remettre)\b/.test(t)
   ||(/\b(change|changer|mets|mettre|passe|passer)\b/.test(t)&&/heure|duree|la seance|l entrainement|cette seance|a \d{1,2}\s*h/.test(t));
@@ -2027,6 +2097,7 @@ function aiParseSessionIntent(raw){const t=aiNorm(raw);
  if(!aboutSession)return null;
  const sport=/muscu|musculation|force|gym/.test(t)?'strength':/natation|swim|piscine/.test(t)?'swim':/ski/.test(t)?'ski':/course a pied|running|jog/.test(t)&&!/course de/.test(t)?'run':/velo|roul|ride/.test(t)?'bike':null;
  const period=/ce matin|du matin|matin/.test(t)?'morning':/cet apres[- ]midi|apres[- ]midi/.test(t)?'afternoon':/ce soir|du soir|soir/.test(t)?'evening':null;
+ const soon=/\btantot\b|plus tard aujourd|ce soir/.test(t);
  // Date cible d'un déplacement : « déplace … à demain / au vendredi / au 28 »
  let newDate=null,rest=t;
  const mv=t.match(/\b(?:deplace|deplacer|reporte|reporter|remets|remettre|avance|avancer)\b[^.]*?\b(?:a|au)\s+(demain|apres[- ]demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le\s+\d{1,2}(?:er)?(?:\s+\w+)?)\b/);
@@ -2036,7 +2107,8 @@ function aiParseSessionIntent(raw){const t=aiNorm(raw);
   if(src)date=aiParseDate(src[1]);}
  // Nouvelle heure : « à 14 h », « pour 14 h 30 », « vers 9 h »
  let newTime=null;
- const tm=rest.match(/(?:a|pour|vers|depart(?: a)?)\s*(\d{1,2})\s*h\s*(\d{2})?\b/);
+ const tm=rest.match(/(?:partir de|commencer a|debuter a|depart(?: a)?|a|pour|vers|de)\s*(\d{1,2})\s*h\s*(\d{2})?\b/)
+  ||rest.match(/\b(\d{1,2})\s*h\s*(\d{2})\b/);
  // « mets-la à 1 h 30 » = durée (un départ à 1 h 30 du matin est
  // improbable); « à 14 h » = heure de départ.
  if(tm&&Number(tm[1])<=23&&isModify&&!(Number(tm[1])<5&&/\b(mets|mettre|passe|passer)\b/.test(rest)))
@@ -2048,7 +2120,7 @@ function aiParseSessionIntent(raw){const t=aiNorm(raw);
   else if(!newTime){const dh=rest.match(/(?:mets|mettre|passe|passer)\b[^.]*?\ba\s*(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
    if(dh)newHours=Math.round((parseFloat(dh[1])+(dh[2]?Number(dh[2])/60:0))*100)/100;}
   else{const mm=rest.match(/(\d+)\s*min/);if(mm)newHours=Math.round(Number(mm[1])/60*100)/100;}}
- return {kind:isDelete?'delete':'modify',opts:{date,sport,period,newTime,newHours,newDate}};}
+ return {kind:isDelete?'delete':'modify',opts:{date,sport,period,newTime,newHours,newDate,soon}};}
 function aiParseFoods(text){const t=' '+aiNorm(text).replace(/'/g,' ')+' ';
  const found=[];const used=[];
  for(const [alias,id,piece] of AI_FOODS){
@@ -2143,7 +2215,7 @@ function aiAddSession(date,sport,hours,zone,label,start){
    try{persistLocal('gb27sessions',JSON.stringify(SESSIONS));}catch(e){}
    render();try{cal();}catch(e){}aiSay('Séance retirée.');}]]);}
 /* ---- Parseur local principal ---- */
-function aiTryLocal(raw){const t=aiNorm(raw);
+function aiTryLocal(raw){const t=aiNorm(raw);if(aiIsQuestion(raw)||aiIsComposedDish(raw))return false;
  const intent=aiParseSessionIntent(raw);
  if(intent)return aiSessionIntent(intent.kind,intent.opts);
  if(/^(aide|help|que peux|tu peux faire)/.test(t.trim())){

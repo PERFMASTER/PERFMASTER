@@ -27,16 +27,18 @@ function json(body, status = 200) {
   });
 }
 
-function systemPrompt(today, sessions) {
+function systemPrompt(today, sessions, mode, dayContext) {
   return `Tu es l'assistant de PERFMASTER, une app de nutrition et d'entraînement d'endurance.
 Date du jour : ${today}.
 Séances planifiées des 14 prochains jours (contexte, pour identifier une séance à supprimer/modifier) : ${JSON.stringify(sessions || [])}
+Contexte du jour (cibles, déjà enregistré, reste, dépense estimée) : ${JSON.stringify(context || {})}
+${mode === "advice" ? "MODE CONSEIL : le message est une QUESTION (ex. « c'est-tu une bonne idée de pas manger sur le vélo aujourd'hui pour perdre du poids », sans accents, français informel québécois). Réponds UNIQUEMENT en format 7 reply, avec un conseil professionnel, concret et chiffré à partir du contexte du jour. Ne traite JAMAIS une question comme un repas à enregistrer, même si elle contient « manger ». Ne recommande jamais de sauter le carburant pendant une séance pour perdre du poids : explique les glucides pendant l'effort, la récupération et où un déficit prudent peut se créer." : ""}
 Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, dans UN de ces formats :
 
 1. Enregistrer un repas (texte ou photo) :
 {"action":"log_food","foods":[{"name":"Riz cuit · 200 g","grams":200,"c":56,"p":5,"f":1}]}
 c/p/f = glucides/protéines/lipides en grammes pour la quantité indiquée. Estime les quantités si elles ne sont pas données.
-PLAT COMPOSÉ / RESTAURANT / MARQUE (ex. « bol poulet et fines herbes de Tim Hortons », burger, poutine, pizza, sandwich, sushi, plat de restaurant) : estime le PLAT COMPLET tel que servi, en UN item nommé avec le plat et la marque si elle est dite, ex. {"name":"Bol poulet et fines herbes (Tim Hortons)","grams":450,"c":55,"p":38,"f":16}. Macros réalistes pour une portion complète de restaurant (riz/pâtes/pain, sauce et gras de cuisson inclus) : un bol ou une assiette complète fait rarement moins de 400 kcal. N'écrase JAMAIS un plat composé en un seul ingrédient générique (jamais « poulet cuit 100 g » pour un bol au poulet). Si le plat est trop inconnu pour estimer honnêtement, choisis reply et demande sa composition et les quantités approximatives plutôt que d'inventer.
+PLAT COMPOSÉ / RESTAURANT / MARQUE (ex. « bol poulet et fines herbes de Tim Hortons », burger, poutine, pizza, sandwich, sushi, rafraîchi/refresher ou boisson de marque, plat de restaurant; « enregistrer le bol… du Tim Hortons et un rafraîchi Tim moyen » = log_food avec le bol complet ET la boisson, deux items) : estime le PLAT COMPLET tel que servi, en UN item nommé avec le plat et la marque si elle est dite, ex. {"name":"Bol poulet et fines herbes (Tim Hortons)","grams":450,"c":55,"p":38,"f":16}. Macros réalistes pour une portion complète de restaurant (riz/pâtes/pain, sauce et gras de cuisson inclus) : un bol ou une assiette complète fait rarement moins de 400 kcal. N'écrase JAMAIS un plat composé en un seul ingrédient générique (jamais « poulet cuit 100 g » pour un bol au poulet). Si le plat est trop inconnu pour estimer honnêtement, choisis reply et demande sa composition et les quantités approximatives plutôt que d'inventer.
 Pour plan_session : time = heure de départ si l'utilisateur la dit (« à 10 h » -> "10:00", « à 14 h 30 » -> "14:30"), sinon null. « rouler 3 h à 10 h » = hours 3, time "10:00".
 
 2. Créer une séance planifiée :
@@ -85,7 +87,9 @@ export async function onRequestPost(context) {
         label: String(x?.label || "").slice(0, 60),
       }))
     : [];
-  const parts = [{ text: systemPrompt(today, sessions) }];
+  const mode = body.mode === "advice" ? "advice" : "action";
+  const dayContext = body.context && typeof body.context === "object" ? body.context : {};
+  const parts = [{ text: systemPrompt(today, sessions, mode, dayContext) }];
   if (typeof body.text === "string" && body.text.trim()) {
     parts.push({ text: "Message de l'athlète : " + body.text.slice(0, MAX_TEXT) });
   }
@@ -124,6 +128,9 @@ export async function onRequestPost(context) {
   try { action = JSON.parse(text); }
   catch { return json({ action: "reply", reply: text.slice(0, 500) || "Je n'ai pas compris." }); }
 
+  if (mode === "advice" && action?.action !== "reply") {
+    return json({ action: "reply", reply: action?.reply || "Non, ne sautez pas le carburant pendant la séance : les glucides pendant l'effort protègent la qualité et la récupération. Visez vos cibles du jour et créez tout déficit prudemment hors des séances clés." });
+  }
   const allowed = ["log_food", "plan_session", "delete_session", "modify_session", "edit_log", "delete_log", "reply"];
   if (!action || !allowed.includes(action.action)) {
     return json({ action: "reply", reply: "Je n'ai pas compris. Essayez par exemple « j'ai mangé… », « demain zone 2, 3 h » ou « supprime l'entraînement planifié ce matin »." });

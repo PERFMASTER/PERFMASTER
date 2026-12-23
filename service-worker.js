@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'perfmaster-push-v11';
+const CACHE_NAME = 'perfmaster-push-v12';
 
 const CORE = [
   './',
