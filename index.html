@@ -281,7 +281,7 @@ const AC=()=>{try{return JSON.parse(localStorage.getItem('gb27acc')||'{}')}catch
 
 /* Auto-réparation : valide les données locales avant l'init (évite l'écran vide) */
 (function(){const S=localStorage,ob=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
-const spec={gb27logs:'o',gb27cfg:'o',gb27plans:'o',gb27rec:'o',gb27prof:'o',gb27sessions:'o',gb27mealprefs:'o',gb27custommeals:'o',gb27mealvariants:'o',gb27deletedMeals:'o',gb27well:'o',gb27wellDays:'o',gb27races:'a',gb27foods:'a'};
+const spec={gb27logs:'o',gb27cfg:'o',gb27plans:'o',gb27rec:'o',gb27prof:'o',gb27sessions:'o',gb27mealprefs:'o',gb27custommeals:'o',gb27mealvariants:'o',gb27deletedMeals:'o',gb27deletedSessions:'a',gb27well:'o',gb27wellDays:'o',gb27races:'a',gb27foods:'a'};
 const bak=(k,raw)=>{try{_s.call(S,'bak_'+U+k,raw)}catch(e){}};
 for(const k in spec){let raw=null;try{raw=S.getItem(k);if(raw==null)continue;let v=JSON.parse(raw);
 if(spec[k]==='a'?!Array.isArray(v):!ob(v))throw 0;
@@ -346,8 +346,8 @@ const TK={bk:"bk",lunch:"meal",souper:"meal",sn:"sn",pre:"pre",rec:"rec",ev:"ev"
 const COL={bk:"c-t",lunch:"c-t",souper:"c-r",sn:"c-o",pre:"c-o",rec:"c-r",ev:"c-p",light:"c-o",bkrec:"c-t"};
 const WHY={bk:"Glucides complexes + protéines, fibres modérées pour bien démarrer.",lunch:"Assiette équilibrée : féculents, protéines maigres, légumes.",souper:"Repas de récupération : recharge du glycogène et réparation musculaire.",sn:"Collation plus légère que les repas principaux : maintient l’énergie sans surcharge digestive.",pre:"Peu de fibres et de lipides pour une digestion rapide avant l’effort.",rec:"Fenêtre de récupération : glucides + 20–40 g de protéines rapidement après la sortie.",ev:"Protéines à digestion lente pour la nuit, glucides modérés.",light:"Léger car le départ est proche : le reste du repas est reporté après la sortie.",bkrec:"Déjeuner reporté après la sortie : c’est ton vrai repas de récupération."};
 const TIPS={normal:"Mode normal : énergie et glucides ajustés à la charge réelle, protéines réparties sur la journée.",pertepoids:"Perte de poids : déficit énergétique modéré de 300 kcal/jour. Les glucides sont adaptés à la charge et les lipides restent au moins à 20 % de l’énergie.",performance:"Performance : carburant adapté à la durée, à l’intensité et aux objectifs de la séance. Aucun supplément automatique de glucides sans justification.",masse:"Prise de masse : léger surplus énergétique ajustable, protéines suffisantes et progression de l’entraînement."};
-let MODE="normal",PLAN=null,LOGS={},CFG={},PLANS={},SESSIONS={},ACTIVE_SESSION_ID=null,REC={},CM=new Date(),MEAL_PREFS={},MEAL_VARIANT=0,MEAL_VARIANTS={},CUSTOM_MEALS={},PROF={sex:'m',age:30,h:178,bf:0,pal:1.3,bmrm:0,name:'',ikey:'',iid:'0',bkC:0};
-try{CUSTOM_MEALS=JSON.parse(localStorage.getItem("gb27custommeals")||"{}");MEAL_PREFS=JSON.parse(localStorage.getItem("gb27mealprefs")||"{}");MEAL_VARIANTS=JSON.parse(localStorage.getItem("gb27mealvariants")||"{}");LOGS=JSON.parse(localStorage.getItem("gb27logs")||"{}");CFG=JSON.parse(localStorage.getItem("gb27cfg")||"{}");PLANS=JSON.parse(localStorage.getItem("gb27plans")||"{}");SESSIONS=JSON.parse(localStorage.getItem("gb27sessions")||"{}");REC=JSON.parse(localStorage.getItem("gb27rec")||"{}");PROF=Object.assign(PROF,JSON.parse(localStorage.getItem("gb27prof")||"{}"))}catch(e){}
+let MODE="normal",PLAN=null,LOGS={},CFG={},PLANS={},SESSIONS={},DELETED_SESSIONS=[],ACTIVE_SESSION_ID=null,REC={},CM=new Date(),MEAL_PREFS={},MEAL_VARIANT=0,MEAL_VARIANTS={},CUSTOM_MEALS={},PROF={sex:'m',age:30,h:178,bf:0,pal:1.3,bmrm:0,name:'',ikey:'',iid:'0',bkC:0};
+try{CUSTOM_MEALS=JSON.parse(localStorage.getItem("gb27custommeals")||"{}");MEAL_PREFS=JSON.parse(localStorage.getItem("gb27mealprefs")||"{}");MEAL_VARIANTS=JSON.parse(localStorage.getItem("gb27mealvariants")||"{}");LOGS=JSON.parse(localStorage.getItem("gb27logs")||"{}");CFG=JSON.parse(localStorage.getItem("gb27cfg")||"{}");PLANS=JSON.parse(localStorage.getItem("gb27plans")||"{}");SESSIONS=JSON.parse(localStorage.getItem("gb27sessions")||"{}");DELETED_SESSIONS=JSON.parse(localStorage.getItem("gb27deletedSessions")||"[]");if(!Array.isArray(DELETED_SESSIONS))DELETED_SESSIONS=[];REC=JSON.parse(localStorage.getItem("gb27rec")||"{}");PROF=Object.assign(PROF,JSON.parse(localStorage.getItem("gb27prof")||"{}"))}catch(e){}
 const food=(id,g)=>{const f=F[id];return{c:f[1]*g/100,p:f[2]*g/100,f:f[3]*g/100}};
 function build(tpl,t,bet){
  const it=tpl[1].map(([id,r,g])=>({id,r,g:g||0}));if(bet)it.push({id:"bet",r:"X",g:250});
@@ -1210,7 +1210,7 @@ function setRest(){
  const d=$('day').value;if(!d)return;
  const previousPlan=PLANS[d],previousSessions=SESSIONS[d],previousActive=ACTIVE_SESSION_ID;
  const cfg=Object.assign({},PLANS[d]||DEF,{dur:'0',caf:false});
- ACTIVE_SESSION_ID=null;PLANS[d]=cfg;SESSIONS[d]=[];
+ sessionList(d).forEach(x=>rememberDeletedSession(d,x));ACTIVE_SESSION_ID=null;PLANS[d]=cfg;SESSIONS[d]=[];
  try{persistBatch([['gb27sessions',JSON.stringify(SESSIONS)],['gb27plans',JSON.stringify(PLANS)]])}
  catch(err){if(previousPlan===undefined)delete PLANS[d];else PLANS[d]=previousPlan;if(previousSessions===undefined)delete SESSIONS[d];else SESSIONS[d]=previousSessions;ACTIVE_SESSION_ID=previousActive;console.error('Échec sauvegarde jour de repos',err);toast('Impossible d’enregistrer le jour de repos. Les séances ont été conservées.');return;}
  // L’action est lancée depuis la fenêtre « Entraînements » : la fermer évite
@@ -1463,12 +1463,65 @@ const fd=d=>new Date(d+'T12:00').toLocaleDateString('fr-CA',{weekday:'short',day
 const upc=()=>{const t=iso(new Date());return RACES.filter(r=>r.d>=t&&r.o!='-').sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)};
 const raceLong=r=>!/prologue|time trial|clm|contre|crit/i.test((r.t||'')+' '+(r.n||''));
 function raceCtx(gd){const day=RACES.find(r=>r.d==gd&&r.o!='-'),a=RACES.find(r=>r.d==addD(gd,1)&&(r.o=='A'||r.o=='a')&&raceLong(r)),b=RACES.find(r=>r.d==addD(gd,2)&&(r.o=='A'||r.o=='a')&&raceLong(r));return{day,load:a?(a.o=='A'?10:9):b?8:0}}
+/* ---- Doublons + suppressions persistantes (retour Gabriel : « deux
+   séances par jour, je les supprime et ça revient ») ----
+   Causes : activité réalisée + événement planifié Intervals importés tous
+   les deux, miroir PLANS qui ressuscitait la séance supprimée, et aucune
+   mémoire des suppressions donc la resync réimportait. Correctifs :
+   déduplication (même date/heure/durée/sport ou même sourceId = une seule)
+   et tombstones : une séance supprimée par l'utilisateur n'est jamais
+   réimportée, ni par Intervals ni par le cloud. */
+function sessionFingerprint(date,cfg){if(!cfg)return '';
+ const dur=Math.round((Number(cfg.dur)||0)*20)/20;
+ return [date,cfg.sport||'bike',cfg.ride||'',dur].join('|');}
+function isTombstoned(date,sourceId,cfg){
+ const fp=sessionFingerprint(date,cfg);
+ const mins=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):null};
+ return DELETED_SESSIONS.some(t=>{if(!t)return false;
+  if(sourceId&&t.sourceId&&String(t.sourceId)===String(sourceId))return true;
+  if(fp&&t.fingerprint===fp)return true;
+  // Même séance sous l'autre identifiant (événement planifié vs activité
+  // réalisée Intervals) : date/sport identiques, durée et heure proches.
+  const c=t.cfg;if(!c||!cfg||t.date!==date)return false;
+  return (c.sport||'bike')===(cfg.sport||'bike')
+   &&Math.abs((Number(c.dur)||0)-(Number(cfg.dur)||0))<=0.5
+   &&mins(c.ride)!=null&&mins(cfg.ride)!=null&&Math.abs(mins(c.ride)-mins(cfg.ride))<=120;});}
+function rememberDeletedSession(date,x){if(!x)return;
+ const t={sourceId:x.sourceId?String(x.sourceId):'',fingerprint:sessionFingerprint(date,x.cfg),date,cfg:x.cfg?{sport:x.cfg.sport||'bike',dur:x.cfg.dur,ride:x.cfg.ride}:null,at:Date.now()};
+ if(!DELETED_SESSIONS.some(y=>y&&(t.sourceId&&y.sourceId===t.sourceId||y.fingerprint===t.fingerprint)))DELETED_SESSIONS.push(t);
+ DELETED_SESSIONS=DELETED_SESSIONS.slice(-500);
+ try{localStorage.setItem('gb27deletedSessions',JSON.stringify(DELETED_SESSIONS));}catch(e){}}
+function dedupeSessionList(date,list){
+ const mins=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):null};
+ const out=[];
+ for(const x of list){
+  if(!x||!x.cfg||!(Number(x.cfg.dur)>0))continue;
+  if(isTombstoned(date,x.sourceId,x.cfg))continue;
+  const dupIdx=out.findIndex(y=>
+   (x.sourceId&&y.sourceId&&String(x.sourceId)===String(y.sourceId))
+   ||sessionFingerprint(date,x.cfg)===sessionFingerprint(date,y.cfg)
+   ||((x.source==='intervals'||y.source==='intervals')
+     &&(x.cfg.sport||'bike')===(y.cfg.sport||'bike')
+     &&Math.abs((Number(x.cfg.dur)||0)-(Number(y.cfg.dur)||0))<=0.5
+     &&mins(x.cfg.ride)!=null&&mins(y.cfg.ride)!=null
+     &&Math.abs(mins(x.cfg.ride)-mins(y.cfg.ride))<=120
+     &&!!x.planned!==!!y.planned));
+  if(dupIdx<0){out.push(x);continue;}
+  // Garder la version réalisée / Intervals plutôt que planifiée/manuelle.
+  const score=z=>(z.planned===false?2:0)+(z.source==='intervals'?1:0);
+  if(score(x)>score(out[dupIdx]))out[dupIdx]=x;
+ }
+ return out;}
 function sessionList(d){
- // Ne migrer l'ancien plan que si aucune liste n'existait pour ce jour.
- // Ne pas créer/enregistrer des listes vides à chaque affichage du calendrier :
- // cela multipliait inutilement les écritures et faisait grossir le stockage local.
- if(Object.prototype.hasOwnProperty.call(SESSIONS,d)&&Array.isArray(SESSIONS[d]))return SESSIONS[d];
- const legacy=PLANS[d]&&Number(PLANS[d].dur||0)>0?[{id:'legacy_'+d,cfg:Object.assign({},DEF,PLANS[d]),legacy:true}]:[];
+ if(Object.prototype.hasOwnProperty.call(SESSIONS,d)&&Array.isArray(SESSIONS[d])){
+  const clean=dedupeSessionList(d,SESSIONS[d]);
+  if(clean.length!==SESSIONS[d].length){
+   SESSIONS[d]=clean;
+   PLANS[d]=clean.length?Object.assign({},clean[0].cfg):Object.assign({},DEF);
+   try{persistLocal('gb27sessions',JSON.stringify(SESSIONS));persistLocal('gb27plans',JSON.stringify(PLANS));}catch(e){}
+  }
+  return SESSIONS[d];}
+ const legacy=PLANS[d]&&Number(PLANS[d].dur||0)>0&&!isTombstoned(d,'',PLANS[d])?[{id:'legacy_'+d,cfg:Object.assign({},DEF,PLANS[d]),legacy:true}]:[];
  if(legacy.length){SESSIONS[d]=legacy;try{persistLocal('gb27sessions',JSON.stringify(SESSIONS))}catch(e){console.warn('Migration de séance différée : stockage indisponible',e)}}
  return legacy;
 }
@@ -1487,9 +1540,12 @@ function chooseSession(d){
 function deleteSession(d,id){
  try{
    const list=sessionList(d),before=list.length;
+   const removed=list.find(x=>String(x.id)===String(id));
    SESSIONS[d]=list.filter(x=>String(x.id)!==String(id));
    if(SESSIONS[d].length===before){toast("Entraînement introuvable");chooseSession(d);return;}
-   if(ACTIVE_SESSION_ID===id)ACTIVE_SESSION_ID=null;if(!SESSIONS[d].length){PLANS[d]=Object.assign({},DEF);}
+   rememberDeletedSession(d,removed);
+   if(ACTIVE_SESSION_ID===id)ACTIVE_SESSION_ID=null;
+   PLANS[d]=SESSIONS[d].length?Object.assign({},SESSIONS[d][0].cfg):Object.assign({},DEF);
    localStorage.setItem('gb27sessions',JSON.stringify(SESSIONS));
    localStorage.setItem('gb27plans',JSON.stringify(PLANS));
    render();chooseSession(d);toast('Entraînement supprimé ✓');
@@ -1529,14 +1585,18 @@ function saveRace(){const d=$('rd').value,n=$('rn').value.trim();if(!d||!n){toas
 $('v-course').onclick=e=>{const b=e.target.closest('.ob,[data-a],[data-x],[data-d]');if(!b)return;if(b.classList.contains('ob')){const r=RACES[+b.dataset.i];r.o=r.o==b.dataset.o?'':b.dataset.o;saveRaces();render()}else if(b.dataset.a=='add')raceForm();else if(b.dataset.a=='imp')raceImport();else if(b.dataset.x){RACES.splice(+b.dataset.x,1);saveRaces();render()}else openDay(b.dataset.d)};
 $('v-home').onclick=e=>{const c=e.target.closest('[data-od]');if(c)openDay(c.dataset.od)};
 const PERFMASTER_API_URL='https://perfmaster-api.perfmasterone.workers.dev/';
-const CLOUD_KEYS=['logs','cfg','plans','rec','prof','well','wellDays','races','foods','mealprefs','custommeals','mealvariants','deletedMeals','sessions'];
+const CLOUD_KEYS=['logs','cfg','plans','rec','prof','well','wellDays','races','foods','mealprefs','custommeals','mealvariants','deletedMeals','sessions','deletedSessions'];
 const LOCAL_KEY=k=>'gb27'+k;
 function apiUrl(path){return PERFMASTER_API_URL.replace(/\/$/,'')+path}
 function cloudToken(){return _g.call(localStorage,'perfmaster_server_token')||''}
 async function apiRequest(path,method='GET',body=null,auth=true){const headers={'Content-Type':'application/json'};if(auth&&cloudToken())headers.Authorization='Bearer '+cloudToken();const r=await fetch(apiUrl(path),{method,headers,body:body===null?undefined:JSON.stringify(body)});let data={};try{data=await r.json()}catch(e){}if(!r.ok)throw Error(data.error||'Erreur serveur ('+r.status+')');return data}
 function localCloudData(){const data={};for(const k of CLOUD_KEYS){let raw=null;try{raw=_g.call(localStorage,U+LOCAL_KEY(k));if(raw===null)raw=_g.call(localStorage,LOCAL_KEY(k));if(raw!==null)data[k]=JSON.parse(raw)}catch(e){console.warn('Donnée locale ignorée pour la synchronisation:',k,e)}}return data}
 function writeCloudData(data){for(const k of CLOUD_KEYS){if(!Object.prototype.hasOwnProperty.call(data||{},k))continue;const raw=JSON.stringify(data[k]);const key=U+LOCAL_KEY(k);try{const previous=_g.call(localStorage,key);if(previous!==null&&previous!==raw)_s.call(localStorage,'bak_precloud_'+ME+'_'+k,previous);_s.call(localStorage,key,raw)}catch(e){console.error('Écriture locale après synchronisation impossible',k,e);throw e}}}
-async function syncCloudNow(){if(!ME||!cloudToken())return false;const local=localCloudData();const remote=await apiRequest('/api/data');const remoteData=remote.data||{};if(!Object.keys(remoteData).length){if(Object.keys(local).length)await apiRequest('/api/data','PUT',{data:local});return true}const merged=Object.assign({},local,remoteData);writeCloudData(merged);if(Object.keys(merged).length)await apiRequest('/api/data','PUT',{data:merged});return true}
+async function syncCloudNow(){if(!ME||!cloudToken())return false;const local=localCloudData();const remote=await apiRequest('/api/data');const remoteData=remote.data||{};if(!Object.keys(remoteData).length){if(Object.keys(local).length)await apiRequest('/api/data','PUT',{data:local});return true}const merged=Object.assign({},local,remoteData);
+ const tombMap=new Map();[...(local.deletedSessions||[]),...(remoteData.deletedSessions||[])].forEach(t=>{if(t)tombMap.set((t.sourceId||'')+'|'+(t.fingerprint||''),t)});
+ merged.deletedSessions=[...tombMap.values()].slice(-500);DELETED_SESSIONS=merged.deletedSessions;
+ if(merged.sessions){for(const d in merged.sessions){if(Array.isArray(merged.sessions[d]))merged.sessions[d]=dedupeSessionList(d,merged.sessions[d]);}}
+ writeCloudData(merged);if(Object.keys(merged).length)await apiRequest('/api/data','PUT',{data:merged});return true}
 function queueCloudSync(){if(!SYNC_READY||!ME||!cloudToken())return;if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(async()=>{try{await apiRequest('/api/data','PUT',{data:localCloudData()});const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisé ✓'}catch(e){console.warn('Synchronisation PERFMASTER différée:',e);const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisation en attente — vérifiez votre connexion'}} ,1800)}
 async function startCloudSession(username,token){ME=username;U='u_'+username+'_';_s.call(localStorage,'perfmaster_server_token',token);sessionStorage.setItem('gb27cur',username);if($('ar')&&$('ar').checked)_s.call(localStorage,'gb27sess',username);else _r.call(localStorage,'gb27sess');await syncCloudNow();SYNC_READY=true;location.reload()}
 let AM='create',AUTH_HELP=false;
@@ -1549,7 +1609,7 @@ function impSess(inp){const f=inp.files[0];if(!f)return;const r=new FileReader()
  if(T.length<2){toast('Fichier illisible (.tcx ou .gpx attendus)');return}
  const a=T[0],b=T[T.length-1],h=(b-a)/36e5,o=[1,1.5,2,2.5,3,3.5,4,5],du=o.reduce((x,y)=>Math.abs(y-h)<Math.abs(x-h)?y:x),w=W.length?Math.round(W.reduce((s,x)=>s+x,0)/W.length):+DEF.watts,k=iso(a),hm=String(a.getHours()).padStart(2,'0')+':'+String(a.getMinutes()).padStart(2,'0');
  PLANS[k]=Object.assign({},PLANS[k]||DEF,{dur:String(du),ride:hm,watts:String(w)});save();closeSheet();selDay(k);tab('train');toast('Séance importée : '+du+' h · '+w+' W')};r.readAsText(f)}
-function expData(){const o={};for(const k of ['gb27logs','gb27cfg','gb27plans','gb27rec','gb27prof','gb27well','gb27wellDays','gb27races','gb27foods','gb27mealprefs','gb27custommeals','gb27mealvariants','gb27deletedMeals','gb27sessions']){const v=localStorage.getItem(k);if(v!=null)o[k]=v}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='perfmaster-'+ME+'.json';a.click()}
+function expData(){const o={};for(const k of ['gb27logs','gb27cfg','gb27plans','gb27rec','gb27prof','gb27well','gb27wellDays','gb27races','gb27foods','gb27mealprefs','gb27custommeals','gb27mealvariants','gb27deletedMeals','gb27sessions','gb27deletedSessions']){const v=localStorage.getItem(k);if(v!=null)o[k]=v}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='perfmaster-'+ME+'.json';a.click()}
 function impData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);for(const k in o)if(/^gb27/.test(k))localStorage.setItem(k,o[k]);location.reload()}catch(e){toast('Fichier invalide')}};r.readAsText(f)}
 let SELF=null,FRES=[],FT=0,WELL={},WELL_BY_DAY={};try{WELL=JSON.parse(localStorage.getItem('gb27well')||'{}');WELL_BY_DAY=JSON.parse(localStorage.getItem('gb27wellDays')||'{}');if(!Object.keys(WELL_BY_DAY).length&&Object.keys(WELL).length){const k=iso(new Date());WELL_BY_DAY[k]=Object.assign({date:k},WELL)}}catch(e){WELL={};WELL_BY_DAY={}}
 function foodNormalize(name,c,p,f,extra={}){const val=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;const C=val(c),P=val(p),FAT=val(f);return {n:String(name||'Aliment').trim(),c:C,p:P,f:FAT,u:'g',source:extra.source||'local',sourceId:extra.sourceId||'',barcode:extra.barcode||'',brand:extra.brand||'',on:extra.on||0,missing:[C,P,FAT].some(v=>v===null)}}
@@ -1673,7 +1733,9 @@ async function syncIv(silent=false){
   if(!st||!sec)return;const k=String(st).slice(0,10),rawStart=String(st).slice(11,16),start=/^\d{2}:\d{2}$/.test(rawStart)?rawStart:'09:00',h=Number(sec)/3600;if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Number.isFinite(h)||h<=0)return;
   const roundedHours=Math.round(h*20)/20;
   const cfg=Object.assign({},DEF,{dur:String(roundedHours),ride:start,sport:sport||'bike',watts:String(Math.round(Number(watts)||0)),...(pace?{pace:String(pace)}:{}),...(calories>0?{eeOverride:Math.round(Number(calories))}:{})});
-  const list=sessionList(k);let item=list.find(z=>z&&z.sourceId&&String(z.sourceId)===String(sourceId));
+  if(isTombstoned(k,sourceId,cfg))return;
+  const list=sessionList(k);let item=list.find(z=>z&&z.sourceId&&String(z.sourceId)===String(sourceId))
+   ||list.find(z=>z&&z.cfg&&sessionFingerprint(k,z.cfg)===sessionFingerprint(k,cfg));
   const mins=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d{2})(?::.*)?$/);return m?Number(m[1])*60+Number(m[2]):null};
   const normSport=v=>{v=String(v||'').toLowerCase();return /run|course/.test(v)?'run':/strength|weight|muscu/.test(v)?'strength':/swim|natation/.test(v)?'swim':/ski|nordic/.test(v)?'ski':'bike'};
   const actualMin=mins(start);
@@ -1682,7 +1744,7 @@ async function syncIv(silent=false){
   if(!item)item=list.find(z=>z&&z.source==='intervals'&&z.cfg&&z.cfg.ride===start&&z.cfg.sport===cfg.sport&&!!z.planned===!!isPlanned);
   if(item){item.cfg=cfg;item.source='intervals';item.sourceId=sourceId;item.planned=!!isPlanned}else list.push({id:'iv_'+String(sourceId||k+'_'+start).replace(/[^a-zA-Z0-9_-]/g,'_'),cfg,source:'intervals',sourceId:sourceId||'',planned:!!isPlanned});
   if(!isPlanned&&item){for(let j=list.length-1;j>=0;j--){const z=list[j];if(z!==item&&z&&z.cfg&&z.planned!==false&&normSport(z.cfg.sport)===normSport(cfg.sport)&&Math.abs((Number(z.cfg.dur)||0)-roundedHours)<=0.5&&actualMin!==null&&mins(z.cfg.ride)!==null&&Math.abs(mins(z.cfg.ride)-actualMin)<=120)list.splice(j,1)}}
-  SESSIONS[k]=list;if(!PLANS[k]||!Number(PLANS[k].dur))PLANS[k]=Object.assign({},cfg);n++;if(isPlanned)eventCount++;else activityCount++;
+  SESSIONS[k]=dedupeSessionList(k,list);PLANS[k]=SESSIONS[k].length?Object.assign({},SESSIONS[k][0].cfg):Object.assign({},DEF);n++;if(isPlanned)eventCount++;else activityCount++;
   const sid=String(sourceId||'');
   if(sid&&!seenIds.has(sid)){seenIds.add(sid);if(!firstSyncSeed)newSyncItems.push({k,start,sport:cfg.sport,dur:roundedHours,isPlanned})}
  };
@@ -2059,6 +2121,7 @@ function aiConfirmSessionIntent(kind,date,x,opts){AI_PENDING=null;
  if(kind==='delete'){
   aiSay('Supprimer la séance planifiée : '+name+' ? Les repas et la fenêtre 72 h seront recalculés.');
   aiActions([['🗑️ Oui, supprimer',()=>{
+    rememberDeletedSession(date,x);
     SESSIONS[date]=sessionList(date).filter(y=>String(y.id)!==String(x.id));
     if(ACTIVE_SESSION_ID===x.id)ACTIVE_SESSION_ID=null;
     try{aiPersistSessions(date);}catch(e){aiSay('La suppression n’a pas pu être enregistrée (stockage).');return;}
