@@ -1589,22 +1589,55 @@ const CLOUD_KEYS=['logs','cfg','plans','rec','prof','well','wellDays','races','f
 const LOCAL_KEY=k=>'gb27'+k;
 function apiUrl(path){return PERFMASTER_API_URL.replace(/\/$/,'')+path}
 function cloudToken(){return _g.call(localStorage,'perfmaster_server_token')||''}
-async function apiRequest(path,method='GET',body=null,auth=true){const headers={'Content-Type':'application/json'};if(auth&&cloudToken())headers.Authorization='Bearer '+cloudToken();const r=await fetch(apiUrl(path),{method,headers,body:body===null?undefined:JSON.stringify(body)});let data={};try{data=await r.json()}catch(e){}if(!r.ok)throw Error(data.error||'Erreur serveur ('+r.status+')');return data}
+async function apiRequest(path,method='GET',body=null,auth=true){const headers={'Content-Type':'application/json'};if(auth&&cloudToken())headers.Authorization='Bearer '+cloudToken();const r=await fetch(apiUrl(path),{method,headers,body:body===null?undefined:JSON.stringify(body)});let data={};try{data=await r.json()}catch(e){}if(!r.ok){const e=Error(data.error||'Erreur serveur ('+r.status+')');e.status=r.status;throw e}return data}
 function localCloudData(){const data={};for(const k of CLOUD_KEYS){let raw=null;try{raw=_g.call(localStorage,U+LOCAL_KEY(k));if(raw===null)raw=_g.call(localStorage,LOCAL_KEY(k));if(raw!==null)data[k]=JSON.parse(raw)}catch(e){console.warn('Donnée locale ignorée pour la synchronisation:',k,e)}}return data}
 function writeCloudData(data){for(const k of CLOUD_KEYS){if(!Object.prototype.hasOwnProperty.call(data||{},k))continue;const raw=JSON.stringify(data[k]);const key=U+LOCAL_KEY(k);try{const previous=_g.call(localStorage,key);if(previous!==null&&previous!==raw)_s.call(localStorage,'bak_precloud_'+ME+'_'+k,previous);_s.call(localStorage,key,raw)}catch(e){console.error('Écriture locale après synchronisation impossible',k,e);throw e}}}
-async function syncCloudNow(){if(!ME||!cloudToken())return false;const local=localCloudData();const remote=await apiRequest('/api/data');const remoteData=remote.data||{};if(!Object.keys(remoteData).length){if(Object.keys(local).length)await apiRequest('/api/data','PUT',{data:local});return true}const merged=Object.assign({},local,remoteData);
+async function putCloudData(data){
+ try{return await apiRequest('/api/data','PUT',{data})}
+ catch(e){
+  // Serveur plus ancien que l'app : il peut refuser une clé récente
+  // (ex. deletedSessions, ajoutée pour les tombstones). On réessaie sans
+  // les clés refusées plutôt que de bloquer la connexion : les tombstones
+  // restent conservés localement jusqu'à la mise à jour du serveur.
+  const msg=String(e&&e.message||'');
+  if(!/cl[ée]|trop de/i.test(msg))throw e;
+  const reduced={...data};let dropped=false;
+  const m=msg.match(/non autoris[ée]e?:\s*([A-Za-z0-9_]+)/i);
+  if(m&&m[1] in reduced){delete reduced[m[1]];dropped=true}
+  if('deletedSessions' in reduced){delete reduced.deletedSessions;dropped=true}
+  if(!dropped)throw e;
+  console.warn('Synchronisation : clé(s) refusée(s) par le serveur, nouvel essai sans elles.',msg);
+  return apiRequest('/api/data','PUT',{data:reduced});
+ }
+}
+function normalizeCloudData(data){
+ // Accepte les clés avec ou sans préfixe gb27 (versions serveur différentes).
+ const out={};for(const k in (data||{})){const nk=k.startsWith('gb27')?k.slice(4):k;if(CLOUD_KEYS.includes(nk)&&!(nk in out))out[nk]=data[k]}return out;
+}
+async function syncCloudNow(){if(!ME||!cloudToken())return false;const local=localCloudData();const remote=await apiRequest('/api/data');const remoteData=normalizeCloudData(remote.data||{});if(!Object.keys(remoteData).length){if(Object.keys(local).length)await putCloudData(local);return true}const merged=Object.assign({},local,remoteData);
  const tombMap=new Map();[...(local.deletedSessions||[]),...(remoteData.deletedSessions||[])].forEach(t=>{if(t)tombMap.set((t.sourceId||'')+'|'+(t.fingerprint||''),t)});
  merged.deletedSessions=[...tombMap.values()].slice(-500);DELETED_SESSIONS=merged.deletedSessions;
  if(merged.sessions){for(const d in merged.sessions){if(Array.isArray(merged.sessions[d]))merged.sessions[d]=dedupeSessionList(d,merged.sessions[d]);}}
- writeCloudData(merged);if(Object.keys(merged).length)await apiRequest('/api/data','PUT',{data:merged});return true}
-function queueCloudSync(){if(!SYNC_READY||!ME||!cloudToken())return;if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(async()=>{try{await apiRequest('/api/data','PUT',{data:localCloudData()});const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisé ✓'}catch(e){console.warn('Synchronisation PERFMASTER différée:',e);const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisation en attente — vérifiez votre connexion'}} ,1800)}
-async function startCloudSession(username,token){ME=username;U='u_'+username+'_';_s.call(localStorage,'perfmaster_server_token',token);sessionStorage.setItem('gb27cur',username);if($('ar')&&$('ar').checked)_s.call(localStorage,'gb27sess',username);else _r.call(localStorage,'gb27sess');await syncCloudNow();SYNC_READY=true;location.reload()}
-let AM='create',AUTH_HELP=false;
-try{AM=ME?'login':'create'}catch(e){}
+ writeCloudData(merged);if(Object.keys(merged).length)await putCloudData(merged);return true}
+function queueCloudSync(){if(!SYNC_READY||!ME||!cloudToken())return;if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(async()=>{try{await putCloudData(localCloudData());const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisé ✓'}catch(e){console.warn('Synchronisation PERFMASTER différée:',e);const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisation en attente — vérifiez votre connexion'}} ,1800)}
+async function startCloudSession(username,token){ME=username;U='u_'+username+'_';_s.call(localStorage,'perfmaster_server_token',token);sessionStorage.setItem('gb27cur',username);if($('ar')&&$('ar').checked)_s.call(localStorage,'gb27sess',username);else _r.call(localStorage,'gb27sess');try{await syncCloudNow()}catch(e){console.warn('Connexion réussie, synchronisation différée:',e)}SYNC_READY=true;location.reload()}
+let AM='login',AUTH_HELP=false;
 function authDraw(msg){const c=AM==='create';$('auth').innerHTML=`<div style='width:100%;max-width:380px'><div class='brand' style='font-size:1.6rem;margin-bottom:.4rem'><img class="brand-logo" src="./perfmaster-logo.png" alt="" aria-hidden="true"> PERFMASTER</div><div class='ex' style='margin-bottom:1rem'>${c?'Créez votre compte PERFMASTER. Vos données seront sauvegardées sur le serveur et accessibles sur vos appareils.':'Connectez-vous à votre compte PERFMASTER pour retrouver vos données synchronisées.'}</div><div class='f'><label>Nom d’utilisateur</label><input id='au' autocomplete='username' maxlength='32'></div><div class='f' style='margin-top:.6rem'><label>Mot de passe (10 caractères minimum)</label><input id='ap' type='password' autocomplete='${c?'new-password':'current-password'}'></div><label style='display:flex;gap:.5rem;align-items:center;margin:.8rem 0;font-size:.8rem;color:var(--t)'><input id='ar' type='checkbox' style='width:auto'> Rester connecté</label><div style='color:var(--r);font-size:.75rem;min-height:1.1rem'>${msg||''}</div><button class='btn' data-a='go'>${c?'Créer mon compte':'Se connecter'}</button><button class='btn' data-a='sw' style='background:transparent;color:var(--m)'>${c?'J’ai déjà un compte':'Créer un compte'}</button><div class='ex' id='cloudSyncStatus' style='margin-top:.7rem'>Synchronisation sécurisée par PERFMASTER</div></div>`}
 $('auth').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='sw'){AM=AM==='create'?'login':'create';AUTH_HELP=false;authDraw();return}if(b.dataset.a!=='go')return;const n=$('au').value.trim().toLowerCase(),p=$('ap').value;if(!/^[a-z0-9_.-]{3,32}$/.test(n)){authDraw('Nom : 3 à 32 caractères (lettres minuscules, chiffres, point, tiret ou souligné).');return}if(p.length<10){authDraw('Le mot de passe doit contenir au moins 10 caractères.');return}const btn=b;btn.disabled=true;btn.textContent='Connexion…';try{let result;if(AM==='create'){result=await apiRequest('/api/auth/register','POST',{username:n,password:p},false)}else{result=await apiRequest('/api/auth/login','POST',{username:n,password:p},false)}if(!result.token)throw Error('Le serveur n’a pas retourné de session.');await startCloudSession(n,result.token)}catch(err){authDraw(err.message||'Connexion impossible. Réessayez.')}};
 async function logout(){try{if(cloudToken())await apiRequest('/api/auth/logout','POST',{});}catch(e){console.warn('Déconnexion serveur:',e)}try{sessionStorage.removeItem('gb27cur');_r.call(localStorage,'gb27sess');_r.call(localStorage,'perfmaster_server_token')}catch(e){}SYNC_READY=false;location.reload()}
-if(!ME||!cloudToken()){$('auth').classList.add('on');authDraw()}else{(async()=>{try{await apiRequest('/api/me');await syncCloudNow();SYNC_READY=true;const a=$('auth');if(a)a.classList.remove('on')}catch(e){console.warn('Session serveur invalide:',e);_r.call(localStorage,'perfmaster_server_token');sessionStorage.removeItem('gb27cur');ME='';U='';$('auth').classList.add('on');authDraw('Votre session a expiré. Veuillez vous reconnecter.')}})()}
+if(!ME||!cloudToken()){$('auth').classList.add('on');authDraw()}else{(async()=>{
+ let meOk=false;
+ try{await apiRequest('/api/me');meOk=true}
+ catch(e){
+  if(e&&e.status===401){console.warn('Session serveur expirée:',e);_r.call(localStorage,'perfmaster_server_token');sessionStorage.removeItem('gb27cur');_r.call(localStorage,'gb27sess');ME='';U='';$('auth').classList.add('on');authDraw('Votre session a expiré. Veuillez vous reconnecter.');return}
+  // Réseau instable ou serveur injoignable : on garde la session et les
+  // données locales, l'app reste utilisable hors-ligne.
+  console.warn('Vérification de session impossible, mode local:',e);
+ }
+ const a=$('auth');if(a)a.classList.remove('on');
+ if(meOk){try{await syncCloudNow()}catch(e){console.warn('Synchronisation différée:',e);const el=document.getElementById('cloudSyncStatus');if(el)el.textContent='Synchronisation en attente — vérifiez votre connexion'}}
+ SYNC_READY=true;
+})()}
 function impSess(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const t=String(r.result),T=[...t.matchAll(/<time>\s*([^<\s]+)\s*<\/time>/gi)].map(m=>new Date(m[1])).filter(d=>!isNaN(d)),W=[...t.matchAll(/<(?:\w+:)?(?:watts|power|powerinwatts)>\s*(\d+)\s*</gi)].map(m=>+m[1]);
  if(T.length<2){toast('Fichier illisible (.tcx ou .gpx attendus)');return}
  const a=T[0],b=T[T.length-1],h=(b-a)/36e5,o=[1,1.5,2,2.5,3,3.5,4,5],du=o.reduce((x,y)=>Math.abs(y-h)<Math.abs(x-h)?y:x),w=W.length?Math.round(W.reduce((s,x)=>s+x,0)/W.length):+DEF.watts,k=iso(a),hm=String(a.getHours()).padStart(2,'0')+':'+String(a.getMinutes()).padStart(2,'0');

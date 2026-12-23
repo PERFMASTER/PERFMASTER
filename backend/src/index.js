@@ -2,10 +2,12 @@ const USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
 const PASSWORD_MIN = 10;
 const ITERATIONS = 210000;
 const SESSION_DAYS = 30;
+// Clés envoyées par l'app (sans préfixe). Les alias gb27* restent acceptés
+// et normalisés pour les anciens clients.
 const DATA_KEYS = new Set([
-  'gb27logs','gb27cfg','gb27plans','gb27rec','gb27prof','gb27well','gb27wellDays',
-  'gb27races','gb27foods','gb27mealprefs','gb27custommeals','gb27mealvariants',
-  'gb27deletedMeals','gb27sessions'
+  'logs','cfg','plans','rec','prof','well','wellDays',
+  'races','foods','mealprefs','custommeals','mealvariants',
+  'deletedMeals','sessions','deletedSessions'
 ]);
 
 function json(data, status=200, headers={}) {
@@ -86,7 +88,7 @@ async function dataGet(user,env) {
 }
 async function dataPut(request,user,env) {
   const payload=await body(request); if(!payload || !payload.data || typeof payload.data!=='object' || Array.isArray(payload.data)) return json({error:'Objet data requis'},400);
-  const entries=Object.entries(payload.data); if(entries.length>DATA_KEYS.size) return json({error:'Trop de clés'},400);
+  const entries=Object.entries(payload.data).map(([k,v])=>[k.startsWith('gb27')?k.slice(4):k,v]); if(entries.length>DATA_KEYS.size) return json({error:'Trop de clés'},400);
   const statements=[];
   for(const [key,value] of entries) {
     if(!DATA_KEYS.has(key)) return json({error:`Clé non autorisée: ${key}`},400);
