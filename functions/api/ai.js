@@ -39,7 +39,7 @@ Pour plan_session : time = heure de départ si l'utilisateur la dit (« à 10 h 
 
 2. Créer une séance planifiée :
 {"action":"plan_session","date":"YYYY-MM-DD","time":"HH:MM ou null","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
-zone = 1 à 5 si mentionnée, sinon 2. Résous les dates relatives (demain, vendredi…) à partir de la date du jour.
+zone = 1 à 5 si mentionnée, sinon 2. Résous TOUJOURS la date dite à partir de la date du jour ci-dessus, jamais la date du jour par défaut si une autre date est dite : « demain » = jour+1, « après-demain » = jour+2, « dans 2 jours » = jour+2, un jour de semaine (« vendredi ») = sa prochaine occurrence, « le 28 » = le 28 du mois courant (mois suivant s'il est déjà passé), « ce soir »/« ce matin »/« aujourd'hui » = date du jour. Sans aucune date dite, date = date du jour. Exemple : si la date du jour est 2026-12-23 (mercredi), « demain zone 2 3 h à 10 h » -> date "2026-12-24", time "10:00", hours 3; « vendredi 1 h zone 1 » -> date "2026-12-25"; « le 28, 4 h zone 2 » -> date "2026-12-28".
 
 3. Modifier un item déjà loggé (retrouve-le par son nom) :
 {"action":"edit_log","name":"banane","c":27,"p":1,"f":0}

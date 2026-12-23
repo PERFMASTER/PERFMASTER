@@ -263,3 +263,33 @@ obtient une clé API, le point d'intégration serait une Pages Function
    8 h) → conseils la **veille à 20 h**. Même limite honnête que les
    rappels repas : app ouverte ou récemment en arrière-plan; le vrai
    push app fermée demande le serveur d'envoi (pas encore branché).
+
+## Correctifs 2026-12-23 (3 bugs signalés par Gabriel)
+
+1. **Boutons sport du calendrier inertes** : `sessionList(d)` renvoie une
+   liste temporaire non enregistrée pour un jour sans séance; `newSession`
+   y poussait la séance sans la rattacher à `SESSIONS[d]`, donc
+   `editSession` ne la retrouvait pas et sortait en silence. Corrigé
+   (`SESSIONS[d]=list`), boutons sport en `type="button"`, et
+   `editSession` affiche un toast si la séance est introuvable au lieu de
+   ne rien faire. Vérifié pour les 5 sports sur jour vide + heat training.
+2. **Écran bleu au clic** : surbrillance de sélection de texte + tap
+   highlight mobile (seule la nav était protégée). CSS global :
+   `-webkit-tap-highlight-color:transparent`, `user-select:none` +
+   `-webkit-touch-callout:none` + `touch-action:manipulation` sur les
+   surfaces interactives, champs de texte et messages IA toujours
+   sélectionnables, `::selection` doux, outline seulement en
+   `:focus-visible`.
+3. **IA : séance toujours le jour même** : le parseur local ne connaissait
+   pas « le 28 », « dans 2 jours », « ce soir », et retombait sur le jour
+   sélectionné dans le calendrier; il écrivait aussi sans confirmation.
+   `aiParseDate` couvre maintenant demain/après-demain, dans N
+   jours/semaines, jours de semaine (prochain inclus), « le 28 »,
+   « 28 décembre », 28/12, ce soir/ce matin; repli sans date =
+   aujourd'hui (date locale, plus UTC pour Gemini non plus). Confirmation
+   obligatoire avant d'écrire, avec la date en clair (jour + date ISO) et
+   l'heure; prompt Gemini (`functions/api/ai.js`) aligné avec exemples.
+   Cache PWA bumpé (`perfmaster-bugs-calendrier-v6`).
+   Tests jsdom : 43/43 (5 sports, CSS, 7 phrases de dates avec
+   confirmation, 72 h veille, soustractions, édition quantité, heat,
+   notifications).

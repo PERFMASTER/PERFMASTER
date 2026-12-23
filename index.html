@@ -205,6 +205,16 @@ button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2p
 .lg-edit{cursor:pointer;text-align:left;background:none;border:0;color:inherit;font:inherit;flex:1;padding:0}
 .mode72{font-size:.74rem;color:var(--cy);margin-top:.35rem}
 @media(min-width:900px){.ai-fab{left:32px;bottom:110px}}
+
+/* Anti-écran-bleu mobile : pas de tap highlight, pas de sélection de texte
+   sur les surfaces interactives (les champs de texte restent sélectionnables). */
+html,body{-webkit-tap-highlight-color:transparent}
+.app,nav,.ov,.sheet,.ai-panel,.ai-fab,.meal-add-fab,button,.btn,.card,.cl,.cc,.nb,.dbtn,.mb,.ob,.ai-chip,.quick-actions,[onclick],[data-k],[data-a]{
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+input,textarea,select,[contenteditable="true"],.ai-msg{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+::selection{background:rgba(59,130,246,.35);color:var(--t)}
+:focus:not(:focus-visible){outline:none}
+button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 </style><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0e17">
 </head><body>
@@ -1300,7 +1310,7 @@ function chooseSession(d){
  <div class="f"><label>Heure de réveil habituelle (à régler une seule fois)</label><input type="time" id="globalWake" value="${wake}" onchange="setWakeOnce(this.value)"></div>
  <div class="ex">Choisis un sport pour ajouter une séance. Tu peux en planifier autant que tu veux dans la même journée. Les anciens plans enregistrés sont conservés ci-dessous.</div>
  ${existing.map(x=>{const c=x.cfg||DEF;return `<div class="card c-w" style="margin:.4rem 0"><div class="ch"><div class="cn">${sportLabel(c.sport)} · ${c.dur||0} h</div><button class="x" onclick="editSession('${d}','${x.id}')">Modifier</button><button class="x" onclick="deleteSession('${d}','${x.id}')">Supprimer</button></div><div class="ex">${c.sport==='bike'?(c.watts?c.watts+' W · ':''):''}${c.sport==='run'?'Allure '+(c.pace||'5:30'):c.sport==='strength'?'Musculation':''}${c.heat?' · 🥵 Heat training':''}</div></div>`}).join('')}
- <div class="sec">Ajouter un entraînement</div><div class="row"><button class="btn" onclick="newSession('${d}','bike')">🚴 Vélo</button><button class="btn" onclick="newSession('${d}','run')">🏃 Course</button><button class="btn" onclick="newSession('${d}','strength')">💪 Muscu</button><button class="btn" onclick="newSession('${d}','swim')">🏊 Natation</button><button class="btn" onclick="newSession('${d}','ski')">🎿 Ski de fond</button></div>
+ <div class="sec">Ajouter un entraînement</div><div class="row"><button type="button" class="btn" onclick="newSession('${d}','bike')">🚴 Vélo</button><button type="button" class="btn" onclick="newSession('${d}','run')">🏃 Course</button><button type="button" class="btn" onclick="newSession('${d}','strength')">💪 Muscu</button><button type="button" class="btn" onclick="newSession('${d}','swim')">🏊 Natation</button><button type="button" class="btn" onclick="newSession('${d}','ski')">🎿 Ski de fond</button></div>
  <button class="btn b" onclick="editDailyPlan('${d}')">Ouvrir le plan journalier / nutrition</button>`);
 }
 function deleteSession(d,id){
@@ -1317,13 +1327,18 @@ function deleteSession(d,id){
 function newSession(d,sport){
  const id='s'+Date.now()+Math.random().toString(36).slice(2,6);
  const cfg=Object.assign({},DEF,{sport,dur:'1',ride:'09:30',watts:sport==='bike'?'205':'0'});
- const list=sessionList(d);list.push({id,cfg,planned:true,source:'manual'});$('day').value=d;
+ const list=sessionList(d);list.push({id,cfg,planned:true,source:'manual'});
+ // sessionList() renvoie une liste temporaire (non enregistrée) pour un jour
+ // sans séance : il faut la rattacher à SESSIONS, sinon editSession() ne
+ // retrouve pas la séance et le bouton sport semble ne rien faire.
+ SESSIONS[d]=list;$('day').value=d;
  try{localStorage.setItem('gb27sessions',JSON.stringify(SESSIONS));}catch(e){console.warn('Séance conservée en mémoire uniquement',e);}
  // Ouvrir systématiquement le formulaire : une erreur de stockage ne doit pas rendre le bouton inerte.
  editSession(d,id);
 }
 function editSession(d,id){
- const x=sessionList(d).find(a=>a.id===id);if(!x)return;
+ const x=sessionList(d).find(a=>a.id===id);
+ if(!x){toast('Séance introuvable, réessaie de l’ajouter');return;}
  // Fermer d'abord la fenêtre et afficher le formulaire avant le recalcul du tableau.
  // Ainsi, une erreur de recalcul ne laisse pas l'interface bloquée sur le calendrier.
  $('day').value=d;ACTIVE_SESSION_ID=id;PLANS[d]=x.cfg;
@@ -1650,9 +1665,9 @@ async function aiGemini(payload){
   body:JSON.stringify(payload)});
  if(!res.ok)throw new Error('ai-'+res.status);
  return res.json();}
-async function aiGeminiText(text){return aiGemini({text,today:new Date().toISOString().slice(0,10)});}
+async function aiGeminiText(text){return aiGemini({text,today:iso(new Date())});}
 async function aiGeminiPhoto(dataUrl){const m=String(dataUrl).match(/^data:([^;]+);base64,(.*)$/);if(!m)throw new Error('bad-image');
- return aiGemini({image:{mimeType:m[1],data:m[2]},today:new Date().toISOString().slice(0,10)});}
+ return aiGemini({image:{mimeType:m[1],data:m[2]},today:iso(new Date())});}
 function aiHandleAiAction(r){
  if(r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Proposition IA');return true;}
  if((r.action==='edit_log'||r.action==='delete_log')&&r.name){
@@ -1664,9 +1679,11 @@ function aiHandleAiAction(r){
   aiActions([['✅ Oui, modifie',()=>{if(r.c!=null)x.c=+r.c;if(r.p!=null)x.p=+r.p;if(r.f!=null)x.f=+r.f;
     try{persistLocal('gb27logs',JSON.stringify(LOGS));}catch(e){}
     render();aiSay('Modifié, totaux recalculés ✓');}],['Non',()=>aiSay('Ok, rien changé.')]]);return true;}
- if(r.action==='plan_session'&&r.date){const label=r.label||('Séance '+(r.sport||'bike'));
-  aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${r.date}${r.time?' à '+r.time:''} ?`);
-  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(r.date,r.sport||'bike',Number(r.hours)||1,r.zone,label,r.time||null)],
+ if(r.action==='plan_session'){const label=r.label||('Séance '+(r.sport||'bike'));
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:iso(new Date());
+  const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
+  aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${dlabel} (${date})${r.time?' à '+r.time:''} ?`);
+  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(date,r.sport||'bike',Number(r.hours)||1,r.zone,label,r.time||null)],
              ['Non',()=>aiSay('Ok, rien ajouté.')]]);return true;}
  return false;}
 /* ---- Logger un repas ---- */
@@ -1721,17 +1738,35 @@ function aiConfirmFoods(foods,title){
   ['Non',()=>aiSay('Ok, rien loggé. Dis-moi les bonnes quantités si tu veux réessayer.')]]);}
 /* ---- Planifier une séance ---- */
 function aiParseDate(t){const today=new Date();today.setHours(12,0,0,0);
- const isoD=d=>d.toISOString().slice(0,10);
- if(/apres[- ]demain/.test(t)){const d=new Date(today);d.setDate(d.getDate()+2);return isoD(d);}
- if(/demain/.test(t)){const d=new Date(today);d.setDate(d.getDate()+1);return isoD(d);}
- if(/aujourd/.test(t))return isoD(today);
+ const isoD=d=>{const x=new Date(d);x.setHours(12,0,0,0);
+  return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+ const plus=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return isoD(d);};
+ if(/apres[- ]demain/.test(t))return plus(2);
+ if(/\bdemain\b/.test(t))return plus(1);
+ if(/aujourd|ce soir|ce matin|cette apres[- ]midi|tantot/.test(t))return isoD(today);
+ let m=t.match(/\bdans\s+(\d+)\s*(jours?|semaines?)\b/);
+ if(m)return plus(Number(m[1])*(/semaine/.test(m[2])?7:1));
+ if(/semaine prochaine/.test(t))return plus(7);
  const days={dimanche:0,lundi:1,mardi:2,mercredi:3,jeudi:4,vendredi:5,samedi:6};
- for(const [name,n] of Object.entries(days)){if(new RegExp('\\b'+name+'\\b').test(t)){
-  const d=new Date(today);let diff=(n-d.getDay()+7)%7;if(diff===0)diff=7;d.setDate(d.getDate()+diff);return isoD(d);}}
- const m=t.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
- const m2=t.match(/\b(\d{1,2})[\/](\d{1,2})\b/);
- if(m2){const d=new Date(today.getFullYear(),Number(m2[2])-1,Number(m2[1]),12);
+ for(const [name,n] of Object.entries(days)){
+  const wm=t.match(new RegExp('\\b(ce\\s+|prochain\\s+)?'+name+'(\\s+prochain)?\\b'));
+  if(wm){let diff=(n-today.getDay()+7)%7;
+   if(diff===0&&/prochain/.test(wm[0]))diff=7;
+   return plus(diff);}}
+ m=t.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
+ const months={janvier:0,fevrier:1,mars:2,avril:3,mai:4,juin:5,juillet:6,aout:7,septembre:8,octobre:9,novembre:10,decembre:11};
+ m=t.match(/\b(?:le\s+)?(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b/);
+ if(m){const d=new Date(today.getFullYear(),months[m[2]],Number(m[1]),12);
   if(d<today)d.setFullYear(d.getFullYear()+1);return isoD(d);}
+ m=t.match(/\b(\d{1,2})[\/](\d{1,2})(?:[\/](\d{2,4}))?\b/);
+ if(m){let y=m[3]?Number(m[3]):today.getFullYear();if(y<100)y+=2000;
+  const d=new Date(y,Number(m[2])-1,Number(m[1]),12);
+  if(!m[3]&&d<today)d.setFullYear(d.getFullYear()+1);return isoD(d);}
+ // « le 28 » : le 28 du mois courant, ou du mois suivant s'il est déjà passé.
+ m=t.match(/\ble\s+(\d{1,2})(?:er)?\b(?!\s*h)/);
+ if(m&&Number(m[1])>=1&&Number(m[1])<=31){
+  const d=new Date(today.getFullYear(),today.getMonth(),Number(m[1]),12);
+  if(d<today)d.setMonth(d.getMonth()+1);return isoD(d);}
  return null;}
 function aiAddSession(date,sport,hours,zone,label,start){
  const ftp=Number($('ftp')?.value)||320;
@@ -1772,7 +1807,8 @@ function aiTryLocal(raw){const t=aiNorm(raw);
    &&/(demain|aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+\s*h)/.test(t)
    &&!/mange|bu|consomme/.test(t);
  if(isPlan){
-  const date=aiParseDate(t)||$('day').value;
+  const saidDate=aiParseDate(t);
+  const date=saidDate||iso(new Date());
   // Heure de départ : « à 10 h », « à 14 h 30 », « de 10 h à 13 h » (durée déduite),
   // « je roule à 14 h pendant 2 h ». On retire l'heure du texte avant de lire la durée.
   let start=null,hours=null,tt=t;
@@ -1793,7 +1829,13 @@ function aiTryLocal(raw){const t=aiNorm(raw);
   const sport=/muscu|musculation|force|gym/.test(t)?'strength':/course|running|jog/.test(t)?'run':/natation|swim|piscine/.test(t)?'swim':/ski/.test(t)?'ski':'bike';
   const label=(sport==='strength'?'Musculation':sport==='run'?'Course':sport==='swim'?'Natation':sport==='ski'?'Ski':'Zone '+zone)
    +(/sprint/.test(t)?' + sprints':'')+(/vo2/.test(t)?' + VO2':'' )+(/tempo|seuil/.test(t)?' tempo':'');
-  aiAddSession(date,sport,Math.round(hours*100)/100,zone,label,start);
+  if(!start&&/ce soir/.test(t))start='18:00';
+  if(!start&&/ce matin/.test(t))start='08:00';
+  const hrs=Math.round(hours*100)/100;
+  const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
+  aiSay(`Je planifie : ${label}, ${hrs} h, le ${dlabel} (${date})${start?' à '+start:''}${saidDate?'':' — tu n’as pas dit de date, donc aujourd’hui'} ?`);
+  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(date,sport,hrs,zone,label,start)],
+             ['Non',()=>aiSay('Ok, rien ajouté. Redonne-moi la date, ex. « demain », « vendredi » ou « le 28 ».')]]);
   return true;}
  if(/mange|bu|consomme|dejeune|dine|soupe|collation|shake|smoothie/.test(t)||aiParseFoods(raw).length){
   const foods=aiParseFoods(raw);

@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'perfmaster-heat-energie-v5';
+const CACHE_NAME = 'perfmaster-bugs-calendrier-v6';
 
 const CORE = [
   './',
