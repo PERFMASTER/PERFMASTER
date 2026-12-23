@@ -1098,7 +1098,7 @@ function editLogUI(id){const x=dayLogs().find(v=>String(v.id)===String(id));if(!
  <div class="big" style="margin:.2rem 0 .6rem">${escHtml(baseName)}</div>
  ${q.qty?`<div class="f full"><label>Quantité prise (${q.unit})</label><input id="elQty" type="number" min="0" step="1" value="${q.qty}" inputmode="decimal"></div>
  <div class="row" style="gap:.4rem;margin:.4rem 0">${[20,50,80,100,150,200].map(v=>`<button type="button" class="ai-chip" onclick="document.getElementById('elQty').value=${v};document.getElementById('elQty').dispatchEvent(new Event('input'))">${v} ${q.unit}</button>`).join('')}</div>`
- :`<div class="ex">Quantité d'origine inconnue pour cet item : ajuste les macros ci-dessous, ou supprime-le et re-logge-le avec une quantité (ex. « 80 g »).</div>`}
+ :`<div class="ex">Quantité d'origine inconnue pour cet item : ajuste les macros ci-dessous, ou supprimez-le et enregistrez-le à nouveau avec une quantité (ex. « 80 g »).</div>`}
  <div class="sb" id="elPreview"></div>
  <details style="margin:.5rem 0"><summary style="cursor:pointer;color:var(--m);font-size:.82rem">Ajuster les macros manuellement (avancé)</summary>
  <div class="fg" style="margin-top:.5rem"><div class="f"><label>Glucides (g)</label><input id="elC" type="number" min="0" step="0.1" value="${x.c}"></div>
@@ -1181,7 +1181,7 @@ function home(P,nx,isToday,I){
  if(!m)nh=`<div class="card c-p"><div class="big">🎉 Journée terminée</div><div class="ex">Tous les repas sont passés ou enregistrés.</div></div>`;
  else{const df=m.t-now,cd=isToday?(df>0?`⏱ dans ${df>=60?Math.floor(df/60)+" h ":""}${df%60} min`:"⏱ maintenant"):"";
   nh=`<div class="card ${COL[m.type]}" onclick="goMeal('${m.id}')"><div class="ch"><div class="big">${m.label}</div><div class="ck">${fm(m.t)}</div></div><div class="tg"><span style="color:#67e8f9">C ${m.c}g</span><span style="color:#6ee7b7">P ${m.p}g</span><span style="color:#fcd34d">F ${m.f}g</span><span>${m.kcal} kcal</span></div><div class="ex">Proposition : ${m.opts[0]?.title||"Aucune recette compatible avec les préférences"}</div>${cd?`<div class="cd">${cd}</div>`:""}<div class="ex">Touche pour voir les options et enregistrer.</div></div>`}
- $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}${P.nutrition72h?`<div class="ex">${P.nutrition72h.nextDuration>0?`Demain vu par le calcul : ${P.nutrition72h.nextDuration} h d'entraînement.`:`⚠️ Aucune séance vue demain : si tu t'entraînes, planifie-la (bouton Planifier) ou synchronise ton programme pour que les glucides s'ajustent.`}</div>`:''}${P.nutrition72h&&P.nutrition72h.shortfallKcal>200?`<div class="ex" style="color:#fbbf24">⚠️ Journée énorme : même avec les glucides au plafond, il reste ≈ ${P.nutrition72h.shortfallKcal} kcal d'écart avec la dépense estimée. Priorise les glucides liquides pendant et après, collations denses le soir, et rattrape demain — ne force pas les lipides pour combler.</div>`:''}<div class="ex">💧 Hydratation du jour : ≈ ${Math.round((35*P.kg+Math.max(0,(P.sessions||[]).reduce((a,x)=>a+(Number(x.dur)||0),0))*500)/100)/10} L au total (base 35 ml/kg + ≈ 500 ml/h de séance), à ajuster à ta soif et à tes pertes de sueur.</div>${(!CFG.kg||!CFG.ftp)?`<div class="ex" style="color:#fbbf24">⚠️ Profil incomplet : renseigne ton poids et ton FTP dans l'entraînement/profil, sinon les cibles utilisent des valeurs par défaut.</div>`:''}</div>`}
+ $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Enregistrer un repas</button><button onclick="aiToggle(true);aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Synchroniser le programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}${P.nutrition72h?`<div class="ex">${P.nutrition72h.nextDuration>0?`Demain vu par le calcul : ${P.nutrition72h.nextDuration} h d'entraînement.`:`⚠️ Aucune séance vue demain : si tu t'entraînes, planifie-la (bouton Planifier) ou synchronise ton programme pour que les glucides s'ajustent.`}</div>`:''}${P.nutrition72h&&P.nutrition72h.shortfallKcal>200?`<div class="ex" style="color:#fbbf24">⚠️ Journée énorme : même avec les glucides au plafond, il reste ≈ ${P.nutrition72h.shortfallKcal} kcal d'écart avec la dépense estimée. Priorise les glucides liquides pendant et après, collations denses le soir, et rattrape demain — ne force pas les lipides pour combler.</div>`:''}<div class="ex">💧 Hydratation du jour : ≈ ${Math.round((35*P.kg+Math.max(0,(P.sessions||[]).reduce((a,x)=>a+(Number(x.dur)||0),0))*500)/100)/10} L au total (base 35 ml/kg + ≈ 500 ml/h de séance), à ajuster à ta soif et à tes pertes de sueur.</div>${(!CFG.kg||!CFG.ftp)?`<div class="ex" style="color:#fbbf24">⚠️ Profil incomplet : renseigne ton poids et ton FTP dans l'entraînement/profil, sinon les cibles utilisent des valeurs par défaut.</div>`:''}</div>`}
 function tab(n){
  const allowed=['home','board','train','recup','cal','course'];
  if(!allowed.includes(n))return false;
@@ -1828,7 +1828,7 @@ const aiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 let AI_GREETED=false,AI_PENDING=null;
 function aiToggle(force){const p=$('aiPanel');const on=force===undefined?!p.classList.contains('on'):!!force;
  p.classList.toggle('on',on);
- if(on){if(!AI_GREETED){AI_GREETED=true;aiSay("Salut ! Dis-moi ce que tu as mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), ta séance (« je vais rouler 3 h à 10 h en zone 2 »), envoie une photo de ton repas, ou demande tes cibles du jour.");}
+ if(on){if(!AI_GREETED){AI_GREETED=true;aiSay("Bonjour. Indiquez-moi ce que vous avez mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), votre séance (« je vais rouler 3 h à 10 h en zone 2 »), envoyez une photo de votre repas, ou demandez vos cibles du jour. Vous pouvez aussi me demander de supprimer ou de modifier une séance planifiée.");}
   setTimeout(()=>$('aiInput')?.focus(),60);}}
 function aiSay(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg bot';
  d.innerHTML=(img?`<img src="${img}" alt="Photo du repas">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;return d;}
@@ -1842,12 +1842,26 @@ function aiQuick(prefix){const i=$('aiInput');i.value=prefix;i.focus();}
 function aiSend(){const i=$('aiInput');const t=i.value.trim();if(!t)return;i.value='';aiSendText(t);}
 async function aiSendText(text){aiMe(text);
  try{
+  // Plat composé / restaurant / marque : jamais le parseur local, qui
+  // écraserait le plat en ingrédient générique (ex. bol Tim Hortons ->
+  // « poulet cuit 100 g »). Estimation du plat complet par l'IA serveur,
+  // confirmation avant enregistrement; échec = message honnête.
+  if(aiIsComposedDish(text)){
+   aiSay('J’estime ce plat complet…');
+   const r=await aiGeminiText(text).catch(()=>null);
+   if(r&&r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Estimation du plat',text);return;}
+   if(r&&r.reply){aiSay(r.reply);return;}
+   aiSay("Je n'ai pas pu estimer ce plat pour le moment, et je préfère ne pas inventer une quantité. Décrivez-moi sa composition et les quantités approximatives (ex. « bol de riz 250 g, poulet 150 g, légumes, sauce ») et je l'enregistrerai.");
+   return;}
   if(aiTryLocal(text))return;
   const r=await aiGeminiText(text).catch(()=>null);
   if(r&&aiHandleAiAction(r))return;
   if(r&&r.reply){aiSay(r.reply);return;}
-  aiSay("Je n'ai pas compris. Essaie : « j'ai mangé 2 bananes et 80 g d'avoine », « je vais rouler 3 h à 10 h en zone 2 » ou « mes cibles du jour ».");
- }catch(err){console.error(err);aiSay("Oups, quelque chose a échoué. Tes données n'ont pas été modifiées.");}}
+  if(/mange|bu|consomme|dejeune|dine|soupe/.test(aiNorm(text))){
+   aiSay("Je n'ai pas pu identifier ce repas avec certitude. Indiquez-moi les aliments et les quantités, par exemple « 200 g de riz, 150 g de poulet, 1 banane ».");
+   return;}
+  aiSay("Je n'ai pas compris. Essayez par exemple : « j'ai mangé 2 bananes et 80 g d'avoine », « je vais rouler 3 h à 10 h en zone 2 », « supprime l'entraînement planifié ce matin » ou « mes cibles du jour ».");
+ }catch(err){console.error(err);aiSay("Une erreur est survenue. Vos données n'ont pas été modifiées.");}}
 /* ---- Voix ---- */
 function aiVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){aiSay("La dictée vocale n'est pas disponible dans ce navigateur. Sur Android/Chrome elle devrait fonctionner; sinon écris-moi.");return;}
@@ -1863,8 +1877,8 @@ function aiPhotoChosen(input){const file=input.files&&input.files[0];input.value
   aiSay('J’analyse ta photo…');
   try{const r=await aiGeminiPhoto(dataUrl);
    if(r&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Photo analysée');}
-   else aiSay("Je n'ai pas réussi à identifier les aliments. Décris-moi le repas en texte et je le logge.");
-  }catch(err){console.error(err);aiSay("L'analyse photo n'est pas disponible pour le moment. Décris-moi le repas en texte et je le logge.");}};
+   else aiSay("Je n'ai pas réussi à identifier les aliments. Décrivez-moi le repas en texte et je l'enregistrerai.");
+  }catch(err){console.error(err);aiSay("L'analyse photo n'est pas disponible pour le moment. Décrivez-moi le repas en texte et je l'enregistrerai.");}};
  reader.readAsDataURL(file);}
 /* ---- Gemini (point d'intégration) ---- */
 async function aiGemini(payload){
@@ -1872,7 +1886,12 @@ async function aiGemini(payload){
   body:JSON.stringify(payload)});
  if(!res.ok)throw new Error('ai-'+res.status);
  return res.json();}
-async function aiGeminiText(text){return aiGemini({text,today:iso(new Date())});}
+function aiUpcomingSessions(){const out=[];const base=new Date();base.setHours(12,0,0,0);
+ for(let i=0;i<14;i++){const d=new Date(base);d.setDate(base.getDate()+i);
+  const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  sessionList(k).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>out.push({date:k,time:x.cfg.ride||null,sport:x.cfg.sport||'bike',hours:Number(x.cfg.dur),label:x.label||''}));}
+ return out;}
+async function aiGeminiText(text){return aiGemini({text,today:iso(new Date()),sessions:aiUpcomingSessions()});}
 async function aiGeminiPhoto(dataUrl){const m=String(dataUrl).match(/^data:([^;]+);base64,(.*)$/);if(!m)throw new Error('bad-image');
  return aiGemini({image:{mimeType:m[1],data:m[2]},today:iso(new Date())});}
 function aiHandleAiAction(r){
@@ -1881,19 +1900,24 @@ function aiHandleAiAction(r){
   const x=dayLogs().find(v=>aiNorm(v.n).includes(aiNorm(r.name)));
   if(!x){aiSay("Je ne trouve pas d'item « "+r.name+" » dans le journal du jour.");return true;}
   if(r.action==='delete_log'){aiSay('Supprimer « '+x.n+' » ?');
-   aiActions([['🗑️ Oui, supprime',()=>{delLog(x.id);aiSay('Supprimé ✓');}],['Non',()=>aiSay('Ok, je le garde.')]]);return true;}
+   aiActions([['🗑️ Oui, supprimer',()=>{delLog(x.id);aiSay('Supprimé ✓');}],['Non, conserver',()=>aiSay('D’accord, cet item est conservé.')]]);return true;}
   aiSay('Je modifie « '+x.n+' » : C '+(r.c??x.c)+' · P '+(r.p??x.p)+' · F '+(r.f??x.f)+' ?');
-  aiActions([['✅ Oui, modifie',()=>{if(r.c!=null)x.c=+r.c;if(r.p!=null)x.p=+r.p;if(r.f!=null)x.f=+r.f;
+  aiActions([['✅ Oui, modifier',()=>{if(r.c!=null)x.c=+r.c;if(r.p!=null)x.p=+r.p;if(r.f!=null)x.f=+r.f;
     try{persistLocal('gb27logs',JSON.stringify(LOGS));}catch(e){}
-    render();aiSay('Modifié, totaux recalculés ✓');}],['Non',()=>aiSay('Ok, rien changé.')]]);return true;}
+    render();aiSay('Modifié, totaux recalculés ✓');}],['Non, annuler',()=>aiSay('D’accord, aucune modification n’a été apportée.')]]);return true;}
+ if(r.action==='delete_session'||r.action==='modify_session'){
+  return aiSessionIntent(r.action==='delete_session'?'delete':'modify',
+   {date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:null,sport:r.sport||null,period:r.period||null,
+    newTime:r.new_time||null,newHours:r.new_hours!=null?Number(r.new_hours):null,
+    newDate:/^\d{4}-\d{2}-\d{2}$/.test(r.new_date||'')?r.new_date:null});}
  if(r.action==='plan_session'){const label=r.label||('Séance '+(r.sport||'bike'));
   const date=/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:iso(new Date());
   const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
   aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${dlabel} (${date})${r.time?' à '+r.time:''} ?`);
-  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(date,r.sport||'bike',Number(r.hours)||1,r.zone,label,r.time||null)],
-             ['Non',()=>aiSay('Ok, rien ajouté.')]]);return true;}
+  aiActions([['✅ Oui, planifier',()=>aiAddSession(date,r.sport||'bike',Number(r.hours)||1,r.zone,label,r.time||null)],
+             ['Non, annuler',()=>aiSay('D’accord, aucune séance n’a été ajoutée.')]]);return true;}
  return false;}
-/* ---- Logger un repas ---- */
+/* ---- Enregistrer un repas ---- */
 const AI_FOODS=[
  ['banane','banane',120],['avoine','avoine',null],['gruau','avoine',null],['oeuf','oeuf',55],['oeufs','oeuf',55],
  ['bagel','bagel',100],['pain','pain',40],['riz','riz',null],['pates','pates',null],['poulet','poulet',null],
@@ -1905,6 +1929,126 @@ const AI_FOODS=[
  ['compote','compote',125],['jus d orange','jus',250],['jus','jus',250],['confiture','confiture',null],
  ['boeuf','boeuf',null],['dinde','dinde',null],['legumes','legumes',null],['raisins secs','raisins',null]];
 const AI_NUMS={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,demi:.5,demie:.5};
+
+/* ---- Plat composé / restaurant / marque ----
+   Ces plats ne passent JAMAIS par le parseur local : il ne connaît que
+   des ingrédients simples et écraserait le plat (bol poulet Tim Hortons
+   -> « poulet cuit 100 g »). Ils sont estimés en plat complet par l'IA
+   serveur, avec confirmation. Les aliments simples quantifiés
+   (« 200 g de riz, 150 g de poulet ») restent locaux et instantanés. */
+function aiIsComposedDish(raw){const t=' '+aiNorm(raw).replace(/'/g,' ')+' ';
+ if(!/mange|bu|consomme|dejeune|dine|soupe|commande|pris|achete/.test(t))return false;
+ const brands=/tim hortons|mcdonald|mcdo\b|subway|burger king|\bkfc\b|a&w|st[- ]hubert|saint[- ]hubert|scores|la cage|pizza hut|domino|starbucks|second cup|dunkin|couche[- ]tard|harvey|wendy|taco bell|poulet rouge|thaizone|sushi shop|boston pizza|east side mario|baton rouge|scores|madisons|benny|valentine|chez (le|la|les|un|une)\b|restaurant|\bresto\b|cantine|food truck/;
+ if(brands.test(t))return true;
+ if(/\d+\s*(g|grammes?)\b/.test(t)&&aiParseFoods(raw).length&&!/burger|pizza|poutine|sushi|burrito|sandwich|wrap/.test(t))return false;
+ const dishes=/\bbol\b|burger|hamburger|cheeseburger|sandwich|wrap|poutine|pizza|sushi|burrito|tacos?\b|quesadilla|pad thai|ramen|pho\b|curry|lasagne|spaghetti|carbonara|bolognaise|salade (composee|cesar|au poulet|de pates)|poke|bibimbap|shawarma|gyros|kebab|hot[- ]dog|club sandwich|grilled cheese|macaroni|chili con carne|boeuf bourguignon|poulet (au beurre|tikka|general tao)|general tao|filet de poisson pane|fish and chips|brunch|buffet|menu du jour|plat du jour|assiette/;
+ if(dishes.test(t))return true;
+ // « j'ai mangé du X » sans quantité ni aliment simple reconnu : laisser
+ // l'IA estimer plutôt que le parseur inventer 100 g.
+ return false;}
+/* ---- Supprimer / modifier une séance planifiée ---- */
+function aiSessionName(date,x){const c=x.cfg||{};
+ const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
+ const sport=sportLabel(c.sport||'bike').replace(/^\S+\s/,'');
+ return (x.label?x.label+' · ':'')+sport+' '+Number(c.dur||0)+' h'+(c.ride?' à '+c.ride:'')+', le '+dlabel;}
+function aiFindSessions(opts){const out=[];
+ const dates=[];
+ if(opts.date)dates.push(opts.date);
+ else{const base=new Date();base.setHours(12,0,0,0);
+  for(let i=0;i<14;i++){const d=new Date(base);d.setDate(base.getDate()+i);
+   dates.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));}}
+ dates.forEach(date=>{sessionList(date).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>{
+  const c=x.cfg;
+  if(opts.sport&&c.sport!==opts.sport)return;
+  if(opts.period){const h=parseInt(String(c.ride||'12:00').split(':')[0],10);
+   if(opts.period==='morning'&&!(h<12))return;
+   if(opts.period==='afternoon'&&!(h>=12&&h<18))return;
+   if(opts.period==='evening'&&!(h>=17))return;}
+  out.push({date,x});});});
+ return out;}
+function aiPersistSessions(date){const list=sessionList(date);
+ PLANS[date]=list.length?Object.assign({},list[0].cfg):Object.assign({},DEF,{dur:'0'});
+ persistBatch([['gb27sessions',JSON.stringify(SESSIONS)],['gb27plans',JSON.stringify(PLANS)]]);
+ if($('day').value===date)loadDay();
+ render();try{cal();}catch(e){}try{syncPushReminders();}catch(e){}}
+function aiSessionIntent(kind,opts){
+ const found=aiFindSessions(opts);
+ const dlabel=opts.date?new Date(opts.date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}):null;
+ if(!found.length){
+  aiSay('Je ne trouve aucune séance planifiée'+(dlabel?' le '+dlabel:' dans les 14 prochains jours')
+   +(opts.period==='morning'?' le matin':opts.period==='evening'?' le soir':opts.period==='afternoon'?' l’après-midi':'')
+   +'. Vérifiez la date dans le calendrier, ou dites-moi un autre jour, par exemple « demain » ou « vendredi ».');
+  return true;}
+ if(found.length>1){
+  aiSay('Plusieurs séances correspondent. Laquelle souhaitez-vous '+(kind==='delete'?'supprimer':'modifier')+' ?');
+  aiActions(found.slice(0,6).map(({date,x})=>[aiSessionName(date,x),
+   ()=>aiConfirmSessionIntent(kind,date,x,opts)]).concat([['Annuler',()=>aiSay('D’accord, aucune modification n’a été apportée.')]]));
+  return true;}
+ return aiConfirmSessionIntent(kind,found[0].date,found[0].x,opts);}
+function aiConfirmSessionIntent(kind,date,x,opts){
+ const name=aiSessionName(date,x);
+ if(kind==='delete'){
+  aiSay('Supprimer la séance planifiée : '+name+' ? Les repas et la fenêtre 72 h seront recalculés.');
+  aiActions([['🗑️ Oui, supprimer',()=>{
+    SESSIONS[date]=sessionList(date).filter(y=>String(y.id)!==String(x.id));
+    if(ACTIVE_SESSION_ID===x.id)ACTIVE_SESSION_ID=null;
+    try{aiPersistSessions(date);}catch(e){aiSay('La suppression n’a pas pu être enregistrée (stockage).');return;}
+    aiSay('Séance supprimée ✓ '+name+'.');}],
+   ['Non, conserver',()=>aiSay('D’accord, la séance est conservée.')]]);
+  return true;}
+ // Modification : heure, durée et/ou date.
+ const changes=[];
+ if(opts.newTime)changes.push('départ à '+opts.newTime);
+ if(opts.newHours)changes.push('durée '+opts.newHours+' h');
+ if(opts.newDate&&opts.newDate!==date)changes.push('déplacée au '+new Date(opts.newDate+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'}));
+ if(!changes.length){
+  aiSay('Que souhaitez-vous modifier pour la séance '+name+' ? Par exemple : « déplace-la à 14 h », « mets-la à 1 h 30 » ou « déplace-la à demain ».');
+  return true;}
+ aiSay('Modifier la séance '+name+' : '+changes.join(', ')+' ?');
+ aiActions([['✅ Oui, modifier',()=>{
+   const target=opts.newDate&&opts.newDate!==date?opts.newDate:date;
+   if(opts.newTime)x.cfg.ride=opts.newTime;
+   if(opts.newHours)x.cfg.dur=String(opts.newHours);
+   if(target!==date){
+    SESSIONS[date]=sessionList(date).filter(y=>String(y.id)!==String(x.id));
+    const dest=sessionList(target);dest.push(x);SESSIONS[target]=dest;
+    try{aiPersistSessions(date);aiPersistSessions(target);}catch(e){aiSay('La modification n’a pas pu être enregistrée (stockage).');return;}
+   }else{
+    try{aiPersistSessions(date);}catch(e){aiSay('La modification n’a pas pu être enregistrée (stockage).');return;}}
+   aiSay('Séance modifiée ✓ '+aiSessionName(target,x)+'. Les repas autour et la fenêtre 72 h sont recalculés.');}],
+  ['Non, annuler',()=>aiSay('D’accord, aucune modification n’a été apportée.')]]);
+ return true;}
+function aiParseSessionIntent(raw){const t=aiNorm(raw);
+ const isDelete=/\b(supprime|supprimer|enleve|enlever|retire|retirer|annule|annuler|efface|effacer)\b/.test(t);
+ const isModify=/\b(modifie|modifier|deplace|deplacer|reporte|reporter|avance|avancer|remets|remettre)\b/.test(t)
+  ||(/\b(change|changer|mets|mettre|passe|passer)\b/.test(t)&&/heure|duree|la seance|l entrainement|cette seance|a \d{1,2}\s*h/.test(t));
+ if(!isDelete&&!isModify)return null;
+ const aboutSession=/seance|entrainement|sortie|muscu|velo|ride|roul|course|natation|ski|planifi/.test(t);
+ if(!aboutSession)return null;
+ const sport=/muscu|musculation|force|gym/.test(t)?'strength':/natation|swim|piscine/.test(t)?'swim':/ski/.test(t)?'ski':/course a pied|running|jog/.test(t)&&!/course de/.test(t)?'run':/velo|roul|ride/.test(t)?'bike':null;
+ const period=/ce matin|du matin|matin/.test(t)?'morning':/cet apres[- ]midi|apres[- ]midi/.test(t)?'afternoon':/ce soir|du soir|soir/.test(t)?'evening':null;
+ // Date cible d'un déplacement : « déplace … à demain / au vendredi / au 28 »
+ let newDate=null,rest=t;
+ const mv=t.match(/\b(?:deplace|deplacer|reporte|reporter|remets|remettre|avance|avancer)\b[^.]*?\b(?:a|au)\s+(demain|apres[- ]demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le\s+\d{1,2}(?:er)?(?:\s+\w+)?)\b/);
+ if(mv&&isModify){newDate=aiParseDate(mv[1]);rest=t.replace(mv[0],' ');}
+ let date=aiParseDate(rest)||(period?iso(new Date()):null);
+ if(newDate&&!date){const src=t.match(/\b(?:de|du)\s+(demain|apres[- ]demain|aujourd hui|ce matin|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
+  if(src)date=aiParseDate(src[1]);}
+ // Nouvelle heure : « à 14 h », « pour 14 h 30 », « vers 9 h »
+ let newTime=null;
+ const tm=rest.match(/(?:a|pour|vers|depart(?: a)?)\s*(\d{1,2})\s*h\s*(\d{2})?\b/);
+ // « mets-la à 1 h 30 » = durée (un départ à 1 h 30 du matin est
+ // improbable); « à 14 h » = heure de départ.
+ if(tm&&Number(tm[1])<=23&&isModify&&!(Number(tm[1])<5&&/\b(mets|mettre|passe|passer)\b/.test(rest)))
+  newTime=String(Number(tm[1])).padStart(2,'0')+':'+String(Number(tm[2]||0)).padStart(2,'0');
+ // Nouvelle durée : « 1 h 30 », « 45 min », « durée de 2 h »
+ let newHours=null;
+ if(isModify){const dm=rest.match(/(?:duree(?: de)?|pendant|mets(?:-la)? a|mettre a|passe(?:-la)? a)\s*(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+  if(dm)newHours=Math.round((parseFloat(dm[1])+(dm[2]?Number(dm[2])/60:0))*100)/100;
+  else if(!newTime){const dh=rest.match(/(?:mets|mettre|passe|passer)\b[^.]*?\ba\s*(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+   if(dh)newHours=Math.round((parseFloat(dh[1])+(dh[2]?Number(dh[2])/60:0))*100)/100;}
+  else{const mm=rest.match(/(\d+)\s*min/);if(mm)newHours=Math.round(Number(mm[1])/60*100)/100;}}
+ return {kind:isDelete?'delete':'modify',opts:{date,sport,period,newTime,newHours,newDate}};}
 function aiParseFoods(text){const t=' '+aiNorm(text).replace(/'/g,' ')+' ';
  const found=[];const used=[];
  for(const [alias,id,piece] of AI_FOODS){
@@ -1935,16 +2079,16 @@ function aiMealFor(text){const t=aiNorm(text);const ev=(PLAN&&PLAN.ev)||[];
  if(/recuperation|apres.*(sortie|entrainement|ride)/.test(t))return byType(['rec'])||ev[ev.length-1];
  const now=new Date().getHours()*60+new Date().getMinutes();
  return ev.find(e=>e.t>=now-90)||ev[ev.length-1]||ev[0];}
-function aiConfirmFoods(foods,title){
+function aiConfirmFoods(foods,title,sourceText){
  const tot=foods.reduce((a,x)=>({c:a.c+(+x.c||0),p:a.p+(+x.p||0),f:a.f+(+x.f||0)}),{c:0,p:0,f:0});
- const meal=aiMealFor('');
+ const meal=aiMealFor(sourceText||'');
  const totK=Math.round(tot.c*4+tot.p*4+tot.f*9);
  const warn=(totK>2500||foods.some(x=>Number(x.grams)>1000))?'\n⚠️ Quantité énorme — vérifie que c’est bien ça (grammes vs portions) avant de confirmer.':'';
  aiSay(title+' :\n'+foods.map(x=>`• ${x.name} — C ${Math.round(x.c)} · P ${Math.round(x.p)} · F ${Math.round(x.f)}`).join('\n')
-  +`\nTotal : ${totK} kcal → ${meal?meal.label:'repas du jour'}. Je logge ?`+warn);
- aiActions([['✅ Oui, logge',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food',x.grams?{qty:x.grams,unit:'g'}:null));
-    aiSay('Loggé ✓ Tu peux modifier chaque item en le touchant dans le repas.');}],
-  ['Non',()=>aiSay('Ok, rien loggé. Dis-moi les bonnes quantités si tu veux réessayer.')]]);}
+  +`\nTotal estimé : ${totK} kcal → ${meal?meal.label:'repas du jour'}. J'enregistre ?`+warn);
+ aiActions([['✅ Oui, enregistrer',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food',x.grams?{qty:x.grams,unit:'g'}:null));
+    aiSay('Enregistré ✓ Vous pouvez modifier chaque item en le touchant dans le repas.');}],
+  ['Non, annuler',()=>aiSay('D’accord, rien n’a été enregistré. Indiquez-moi les bonnes quantités si vous souhaitez réessayer.')]]);}
 /* ---- Planifier une séance ---- */
 function aiParseDate(t){const today=new Date();today.setHours(12,0,0,0);
  const isoD=d=>{const x=new Date(d);x.setHours(12,0,0,0);
@@ -2000,8 +2144,10 @@ function aiAddSession(date,sport,hours,zone,label,start){
    render();try{cal();}catch(e){}aiSay('Séance retirée.');}]]);}
 /* ---- Parseur local principal ---- */
 function aiTryLocal(raw){const t=aiNorm(raw);
+ const intent=aiParseSessionIntent(raw);
+ if(intent)return aiSessionIntent(intent.kind,intent.opts);
  if(/^(aide|help|que peux|tu peux faire)/.test(t.trim())){
-  aiSay("Je peux :\n🍽️ Logger un repas : « j'ai mangé 2 bananes et 80 g d'avoine »\n📷 Analyser une photo de repas\n📅 Planifier : « je vais rouler 3 h à 10 h en zone 2 », « vendredi muscu 1 h à 17 h »\n🎯 Répondre : « mes cibles du jour », « il me reste combien de glucides ? »\n🔄 Ton programme se synchronise aussi tout seul si ta connexion est faite dans le profil (bouton Sync programme sur l'accueil).");
+  aiSay("Je peux :\n🍽️ Enregistrer un repas : « j'ai mangé 2 bananes et 80 g d'avoine »\n📷 Analyser une photo de repas\n📅 Planifier : « je vais rouler 3 h à 10 h en zone 2 », « vendredi muscu 1 h à 17 h »\n🗑️ Supprimer ou modifier : « supprime l'entraînement planifié ce matin », « déplace la séance de demain à 14 h »\n🎯 Répondre : « mes cibles du jour », « il me reste combien de glucides ? »\n🔄 Ton programme se synchronise aussi tout seul si ta connexion est faite dans le profil (bouton Synchroniser le programme sur l'accueil).");
   return true;}
  if(/cible|objectif|il me reste|combien.*(glucides|proteines|kcal|calories)/.test(t)){
   if(!PLAN)render();const P=PLAN,logs=dayLogs();
@@ -2009,7 +2155,7 @@ function aiTryLocal(raw){const t=aiNorm(raw);
   const gotK=Math.round(got.c*4+got.p*4+got.f*9);
   aiSay(`Cibles du jour : ${P.tgt.kcal} kcal · C ${P.tgt.c} g · P ${P.tgt.p} g · F ${P.tgt.f} g`
    +(P.nutrition72h?.modeLabel?'\n'+P.nutrition72h.modeLabel:'')
-   +`\nLoggé : ${gotK} kcal · C ${Math.round(got.c)} · P ${Math.round(got.p)} · F ${Math.round(got.f)}`
+   +`\nEnregistré : ${gotK} kcal · C ${Math.round(got.c)} · P ${Math.round(got.p)} · F ${Math.round(got.f)}`
    +`\nReste : ${Math.max(0,P.tgt.kcal-gotK)} kcal · C ${Math.max(0,Math.round(P.tgt.c-got.c))} g · P ${Math.max(0,Math.round(P.tgt.p-got.p))} g · F ${Math.max(0,Math.round(P.tgt.f-got.f))} g`);
   return true;}
  const isPlan=/zone\s*[1-5]|seance|entrainement|sortie|muscu|velo|ride|roul|planifi|ajoute.*(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(t)
@@ -2043,14 +2189,15 @@ function aiTryLocal(raw){const t=aiNorm(raw);
   const hrs=Math.round(hours*100)/100;
   const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
   aiSay(`Je planifie : ${label}, ${hrs} h, le ${dlabel} (${date})${start?' à '+start:''}${saidDate?'':' — tu n’as pas dit de date, donc aujourd’hui'} ?`);
-  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(date,sport,hrs,zone,label,start)],
-             ['Non',()=>aiSay('Ok, rien ajouté. Redonne-moi la date, ex. « demain », « vendredi » ou « le 28 ».')]]);
+  aiActions([['✅ Oui, planifier',()=>aiAddSession(date,sport,hrs,zone,label,start)],
+             ['Non, annuler',()=>aiSay('D’accord, aucune séance n’a été ajoutée. Indiquez-moi la date souhaitée, par exemple « demain », « vendredi » ou « le 28 ».')]]);
   return true;}
  if(/mange|bu|consomme|dejeune|dine|soupe|collation|shake|smoothie/.test(t)||aiParseFoods(raw).length){
   const foods=aiParseFoods(raw);
-  if(foods.length){aiConfirmFoods(foods,'J’ai compris');return true;}
-  aiSay("Je n'ai pas reconnu les aliments. Donne-moi des quantités, ex. « 200 g de riz, 150 g de poulet, 1 banane ». Aliments connus : banane, avoine, œufs, riz, pâtes, poulet, saumon, yogourt grec, whey, lait, miel, bagel, pain, quinoa, tofu, avocat…");
-  return true;}
+  if(foods.length){aiConfirmFoods(foods,'J’ai compris',raw);return true;}
+  // Aliment non reconnu localement : laisser l'IA serveur estimer
+  // plutôt qu'inventer une quantité; repli honnête dans aiSendText.
+  return false;}
  return false;}
 </script>
 <script>
