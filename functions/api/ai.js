@@ -35,9 +35,10 @@ Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, dans UN de ces
 1. Logger un repas (texte ou photo) :
 {"action":"log_food","foods":[{"name":"Riz cuit · 200 g","grams":200,"c":56,"p":5,"f":1}]}
 c/p/f = glucides/protéines/lipides en grammes pour la quantité indiquée. Estime les quantités si elles ne sont pas données.
+Pour plan_session : time = heure de départ si l'utilisateur la dit (« à 10 h » -> "10:00", « à 14 h 30 » -> "14:30"), sinon null. « rouler 3 h à 10 h » = hours 3, time "10:00".
 
 2. Créer une séance planifiée :
-{"action":"plan_session","date":"YYYY-MM-DD","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
+{"action":"plan_session","date":"YYYY-MM-DD","time":"HH:MM ou null","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
 zone = 1 à 5 si mentionnée, sinon 2. Résous les dates relatives (demain, vendredi…) à partir de la date du jour.
 
 3. Modifier un item déjà loggé (retrouve-le par son nom) :

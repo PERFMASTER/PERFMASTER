@@ -176,3 +176,49 @@ obtient une clé API, le point d'intégration serait une Pages Function
 4. Vérifier `https://perfmaster.pages.dev/api/ai` → `configured:true`,
    puis fermer/rouvrir l'app installée (cache PWA bumpé :
    `perfmaster-ai-72h-v3`) et tester la bulle ✦.
+
+
+## Correctifs du 23 décembre 2026 (retours de Gabriel après test réel)
+
+1. **Calcul / fenêtre 72 h** — trois causes trouvées et corrigées :
+   - Un tableau `SESSIONS` vide pour le lendemain (ou une séance future
+     marquée `planned=false` par la sync) **cachait** la séance planifiée
+     dans `PLANS` : la veille de grosse journée n'était jamais détectée.
+     `entriesFor` fusionne maintenant SESSIONS + PLANS, déduplique, parse
+     les durées « 3:00 », et infère planifié/fait selon la date.
+   - La dépense de base tombait au **BMR seul** dès 1 h d'entraînement
+     (aucune activité quotidienne) : environ 400-500 kcal manquantes, donc
+     cibles trop basses (capture : 283 g glucides / 2381 kcal). Base =
+     BMR × PAL ajustée pendant les heures de séance.
+   - En veille de grosse journée, si la dépense du jour ne permet pas
+     8 g/kg de glucides sans écraser les lipides, le **préchargement**
+     manquant est ajouté au total du jour (carb-loading, plafond +25 %).
+   - L'accueil affiche ce que le calcul voit demain, ou avertit si aucune
+     séance n'est vue. Test jsdom avec ses données (62 kg, aujourd'hui
+     1 h vélo + 1 h muscu, demain 3 h zone 2) : mode veille détecté,
+     **496 g glucides (8 g/kg), 136 g protéines, 62 g lipides, 3086 kcal**,
+     dépense estimée 3037 kcal.
+2. **Modifier un item = quantité** : l'écran d'édition demande la quantité
+   prise (g/ml/portions, raccourcis 20-200 g), macros recalculées
+   proportionnellement en direct; macros manuelles reléguées en « avancé ».
+   La quantité est stockée (`qty`/`unit`) à l'ajout (IA, recherche, scan).
+3. **Heure de départ comprise par l'IA** : « je vais rouler 3 h à 10 h en
+   zone 2 », « je roule à 14 h 30 pendant 2 h », « de 10 h à 13 h » →
+   `cfg.ride` enregistré, repas recalculés autour. Aussi dans le prompt
+   Gemini (`time` dans le JSON plan_session).
+4. **Interface nettoyée** : plus aucun texte technique sur la clé API ni
+   de réglage gratuit/pro dans l'app (détails ici seulement). Message
+   simple si l'analyse photo n'est pas disponible.
+5. **Boutons** : bulles IA et + remontées au-dessus de la navigation
+   (z-index 45, bottom 96 px), toast non bloquant, clic hors fenêtre
+   ferme la fenêtre. Testés en jsdom : navigation 5 onglets, bulle IA,
+   accès rapides, +, overlay.
+6. **Planifier** : début de prompt à compléter « Je vais rouler … h à
+   … h en zone … » au lieu d'un entraînement pré-rempli.
+7. **Notifications** : notification quand la sync Intervals importe des
+   activités/séances; rappels avant les repas (10/15/30 min, réglable
+   dans le profil, défaut 15) tant que l'app/PWA est ouverte ou
+   récemment en arrière-plan. **Limite honnête** : sans serveur d'envoi
+   push (VAPID + backend qui pousse aux heures voulues), pas de
+   notification fiable app complètement fermée. Le service worker reçoit
+   déjà les push; il reste le serveur d'envoi à brancher.

@@ -82,9 +82,9 @@ input:focus,select:focus{border-color:var(--b)}
 .lg button{background:0;border:0;color:var(--r);cursor:pointer;font-size:.9rem}
 .row{display:flex;gap:.5rem;margin-top:.4rem}.row input:first-child{flex:2}
 .food-search-row{display:flex;gap:.45rem;align-items:flex-end;margin:.45rem 0}.food-search-row input{min-width:0;flex:1}.scan-action{display:flex;flex-direction:column;align-items:center;gap:.2rem;flex:0 0 58px}.scan-label{font-size:.58rem;color:var(--m);font-weight:700;white-space:nowrap}.scan-btn{flex:0 0 48px;width:48px;height:44px;border:1px solid var(--bd);border-radius:12px;background:var(--ch);color:var(--t);font-size:1.2rem;cursor:pointer}.food-result{display:flex;flex-direction:column;gap:.2rem;width:100%;text-align:left;padding:.7rem .75rem;margin:.35rem 0;background:var(--bg);border:1px solid var(--bd);border-radius:12px;color:var(--t);cursor:pointer}.food-result.selected{border-color:var(--g);background:rgba(16,185,129,.1)}.food-result small{color:var(--m);font-size:.68rem}.food-status{font-size:.72rem;color:var(--m);padding:.35rem 0;line-height:1.4}.food-add-row{display:flex;gap:.5rem;align-items:end}.food-add-row .f{flex:1}.macro-alert{color:var(--o);font-size:.72rem;margin-top:.35rem}.meal-total{border:1px solid var(--bd);background:rgba(6,182,212,.07);border-radius:12px;padding:.7rem;margin:.6rem 0}.meal-total .tg{margin-top:.35rem}.scanner-video{width:100%;border-radius:14px;background:#000;max-height:48vh;object-fit:cover}.scan-frame{border:2px solid var(--g);border-radius:18px;height:160px;position:absolute;left:15%;right:15%;top:50%;transform:translateY(-50%);pointer-events:none}.scan-stage{position:relative;margin:.6rem 0}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);background:var(--g);color:#000;font-weight:700;font-size:.8rem;padding:.6rem 1rem;border-radius:20px;opacity:0;transition:.35s;z-index:99}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);background:var(--g);color:#000;font-weight:700;font-size:.8rem;padding:.6rem 1rem;border-radius:20px;opacity:0;transition:.35s;z-index:99}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-.meal-add-fab{position:fixed;right:max(18px,calc((100vw - 480px)/2 + 18px));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:29;width:54px;height:54px;border:0;border-radius:50%;background:var(--g);color:#06251a;font-size:2rem;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer}
+.meal-add-fab{position:fixed;right:max(18px,calc((100vw - 480px)/2 + 18px));bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:45;touch-action:manipulation;width:54px;height:54px;border:0;border-radius:50%;background:var(--g);color:#06251a;font-size:2rem;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer}
 .hd{font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:var(--d);font-weight:700;margin:1rem 0 .2rem}
 .app{margin-bottom:120px}.view{display:none}.view.on{display:block;animation:up .4s}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;justify-content:space-around;align-items:flex-end;padding:.5rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px));background:rgba(18,24,36,.96);backdrop-filter:blur(12px);border-top:1px solid var(--bd);border-radius:24px 24px 0 0;z-index:30}
@@ -181,7 +181,7 @@ button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2p
 @media (max-width: 899px){.app{max-width:480px}.view{width:100%}}
 
 /* PERFMASTER IA (bulle) + accès rapides */
-.ai-fab{position:fixed;left:max(18px,calc((100vw - 480px)/2 + 18px));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:35;width:54px;height:54px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--pu),var(--b));color:#fff;font-size:1.35rem;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer}
+.ai-fab{position:fixed;left:max(18px,calc((100vw - 480px)/2 + 18px));bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:45;touch-action:manipulation;width:54px;height:54px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--pu),var(--b));color:#fff;font-size:1.35rem;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer}
 .ai-panel{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);bottom:calc(82px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100vw - 20px));max-height:min(72vh,640px);display:none;flex-direction:column;background:#101827;border:1px solid var(--bd);border-radius:20px;box-shadow:0 18px 50px #000c;z-index:60;overflow:hidden;opacity:0;transition:.2s}
 .ai-panel.on{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
 .ai-head{display:flex;justify-content:space-between;align-items:center;padding:.7rem .9rem;border-bottom:1px solid var(--bd);font-weight:800}
@@ -242,29 +242,22 @@ button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2p
 
 <button type="button" class="ai-fab" id="aiFab" aria-label="Assistant IA PERFMASTER" title="Assistant IA" onclick="aiToggle()">✦</button>
 <div class="ai-panel" id="aiPanel" role="dialog" aria-label="Assistant IA PERFMASTER">
- <div class="ai-head"><span>✦ Assistant PERFMASTER</span><span><button class="x" onclick="aiSettingsToggle()" aria-label="Réglages IA">⚙️</button> <button class="x" onclick="aiToggle(false)" aria-label="Fermer">✕</button></span></div>
+ <div class="ai-head"><span>✦ Assistant PERFMASTER</span><span><button class="x" onclick="aiToggle(false)" aria-label="Fermer">✕</button></span></div>
  <div class="ai-msgs" id="aiMsgs"></div>
  <div class="ai-chips">
   <button class="ai-chip" onclick="aiQuick('J\'ai mangé ')">🍽️ J'ai mangé…</button>
-  <button class="ai-chip" onclick="aiQuick('Demain zone 2, 3 h')">📅 Planifier demain</button>
+  <button class="ai-chip" onclick="aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier demain</button>
   <button class="ai-chip" onclick="aiSendText('Mes cibles du jour ?')">🎯 Mes cibles</button>
   <button class="ai-chip" onclick="aiQuick('Aide')">❓ Aide</button>
- </div>
- <div class="ai-settings" id="aiSettings">
-  <div>🔐 IA Gemini : la clé n'est <b>jamais</b> dans l'app. Elle se met côté serveur Cloudflare (Pages → Settings → Environment variables → <code>GEMINI_API_KEY</code>, chiffrée). L'app appelle <code>/api/ai</code>; sans clé configurée, je fonctionne en mode local.</div>
-  <label>Forfait (préparation abonnement)</label>
-  <select id="aiPlan"><option value="free">Gratuit</option><option value="pro">Pro</option></select>
-  <button class="btn" onclick="aiSaveSettings()">Enregistrer les réglages IA</button>
-  <div>Sans clé, l'assistant local comprend déjà : logger un repas, planifier une séance, tes cibles. La photo a besoin de la clé Gemini.</div>
  </div>
  <div class="ai-row">
   <label class="ai-btn" style="display:flex;align-items:center;justify-content:center" title="Photo du repas">📷<input id="aiPhoto" type="file" accept="image/*" capture="environment" style="display:none" onchange="aiPhotoChosen(this)"></label>
   <button type="button" class="ai-btn" id="aiMic" title="Parler" onclick="aiVoice()">🎤</button>
-  <textarea id="aiInput" rows="1" placeholder="Dis-moi ce que tu as mangé ou ta séance de demain…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend()}"></textarea>
+  <textarea id="aiInput" rows="1" placeholder="Ex. je vais rouler 3 h à 10 h en zone 2…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend()}"></textarea>
   <button type="button" class="ai-btn send" title="Envoyer" onclick="aiSend()">➤</button>
  </div>
 </div>
-<div class="ov" id="ov"><div class="sheet" id="sh"></div></div><div class="toast" id="ts"></div><button type="button" class="meal-add-fab" id="mealAddFab" aria-label="Ajouter un repas" title="Ajouter un repas" onclick="addCustomMealUI()">＋</button>
+<div class="ov" id="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sh"></div></div><div class="toast" id="ts"></div><button type="button" class="meal-add-fab" id="mealAddFab" aria-label="Ajouter un repas" title="Ajouter un repas" onclick="addCustomMealUI()">＋</button>
 <datalist id="fl"></datalist><div class="auth" id="auth"></div>
 <script>
 let U='',SYNC_READY=false,syncTimer=null;const _g=Storage.prototype.getItem,_s=Storage.prototype.setItem,PX=k=>/^gb27(?!acc|sess|cur)/.test(k)?U+k:k;Storage.prototype.getItem=function(k){return _g.call(this,PX(k))};Storage.prototype.setItem=function(k,v){const r=_s.call(this,PX(k),v);if(this===localStorage)queueCloudSync();return r};
@@ -483,7 +476,7 @@ function distributeMealMacros(meals,targets){
    glucides 8-10 g/kg, lipides pas écrasés. */
 function classifyDay72(day){
  if(!day||(!day.duration&&!day.load))return 'unknown';
- if((Number(day.load)||0)>=120||(Number(day.duration)||0)>=3)return 'big';
+ if((Number(day.load)||0)>=110||(Number(day.duration)||0)>=2.5)return 'big';
  if((Number(day.load)||0)<60&&(Number(day.duration)||0)<1.5)return 'light';
  return 'medium';
 }
@@ -504,16 +497,24 @@ function macroSplit72h(o){
  // Récupération d'un déficit de glucides de la veille : dans le total, pas en plus.
  const desiredTotalCarbs=carbTargetKg*kg+Math.max(0,Number(o.recoveryCarbG)||0);
  let fat=Math.max(.8*kg,fatFloorKg*kg);
- let totalCarbs=(total-protein*4-fat*9)/4;
- if(carbCapKg&&totalCarbs>carbCapKg*kg){totalCarbs=carbCapKg*kg;fat=Math.max(fat,(total-protein*4-totalCarbs*4)/9);}
- if(totalCarbs<desiredTotalCarbs&&fat>.8*kg){ // libérer des lipides pour approcher la cible glucides
-  fat=Math.max(.8*kg,(total-protein*4-desiredTotalCarbs*4)/9);
-  totalCarbs=(total-protein*4-fat*9)/4;
+ // Veille/grosse journée : si la dépense du jour ne permet pas d'atteindre la
+ // cible glucides sans écraser les lipides sous le plancher, on AJOUTE le
+ // préchargement manquant au total du jour (c'est le principe du carb-loading :
+ // on mange plus la veille, ce n'est pas un déficit caché). Plafond +25 %.
+ let totalUsed=total;
+ const neededKcal=protein*4+desiredTotalCarbs*4+fat*9;
+ if(neededKcal>totalUsed)totalUsed=Math.min(neededKcal,total*1.25+200);
+ const total0=total;
+ let totalCarbs=(totalUsed-protein*4-fat*9)/4;
+ if(carbCapKg&&totalCarbs>carbCapKg*kg){totalCarbs=carbCapKg*kg;fat=Math.max(fat,(totalUsed-protein*4-totalCarbs*4)/9);}
+ if(totalCarbs<desiredTotalCarbs&&fat>.8*kg){
+  fat=Math.max(.8*kg,(totalUsed-protein*4-desiredTotalCarbs*4)/9);
+  totalCarbs=(totalUsed-protein*4-fat*9)/4;
  }
  totalCarbs=Math.max(intra,totalCarbs);
- fat=Math.max(0,(total-protein*4-totalCarbs*4)/9);
+ fat=Math.max(0,(totalUsed-protein*4-totalCarbs*4)/9);
  const carbs=Math.max(0,Math.round(totalCarbs-intra)),fatG=Math.max(0,Math.round(fat));
- return Object.assign(base,{carbs,fat:fatG,feasible:total>=protein*4+intra*4,
+ return Object.assign(base,{carbs,fat:fatG,preloadKcal:Math.max(0,Math.round(totalUsed-total0)),feasible:totalUsed>=protein*4+intra*4,
   targetKcal:Math.round(4*(carbs+intra)+4*protein+9*fatG),
   fatMin:Math.round(fatFloorKg*kg),fatMax:Math.round(2*kg),totalCarbsG:Math.round(totalCarbs)});
 }
@@ -531,7 +532,16 @@ function nutrition72hContext(dayKey,ftpValue){
  const now=new Date(),todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  const ftp=Math.max(1,Number(ftpValue)||280),kg=Math.max(1,Number($('kg')?.value)||70);
  const dayKeyAt=ms=>{const d=new Date(ms);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
- const entriesFor=d=>{if(Object.prototype.hasOwnProperty.call(SESSIONS,d)&&Array.isArray(SESSIONS[d]))return SESSIONS[d];const p=PLANS[d];return p&&Number(p.dur)>0?[{cfg:p,planned:d<todayKey?false:true}]:[]};
+ const durH=v=>{if(typeof v==='string'&&v.includes(':')){const[a,b]=v.split(':').map(Number);return (a||0)+(b||0)/60;}return Math.max(0,Number(v)||0);};
+ const entriesFor=d=>{
+  // Fusionner SESSIONS et PLANS : avant, un tableau SESSIONS vide (ou une
+  // séance marquée planned=false par la sync) cachait complètement la séance
+  // du lendemain, donc la fenêtre 72 h ne voyait jamais la grosse journée.
+  const out=[],seen=new Set();
+  const add=(cfg,planned,src)=>{if(!cfg||durH(cfg.dur)<=0)return;const key=[cfg.sport||'bike',durH(cfg.dur),cfg.ride||''].join('|');if(seen.has(key))return;seen.add(key);out.push({cfg:Object.assign({},cfg,{dur:durH(cfg.dur)}),planned,source:src});};
+  (Array.isArray(SESSIONS[d])?SESSIONS[d]:[]).forEach(e=>{if(e&&e.cfg)add(e.cfg,e.planned,e.source);});
+  const p=PLANS[d];if(p)add(p,d>=todayKey,'plan');
+  return out;};
  const sessionLoad=(cfg,duration)=>{
   const sport=cfg.sport||'bike',level=cfg.enduranceIntensity||'moderate';let intensity=0;
   if(sport==='bike')intensity=Number(cfg.watts)>0?Number(cfg.watts)/ftp:.7;
@@ -548,8 +558,9 @@ function nutrition72hContext(dayKey,ftpValue){
    const c=entry&&entry.cfg;if(!c)continue;
    // Pour la veille, ne compter que les séances terminées; pour le lendemain,
    // ne compter que les séances planifiées.
-   if(side==='previous'&&entry.planned===true)continue;
-   if(side==='next'&&entry.planned===false)continue;
+   // Jour passé = fait, jour futur = planifié, peu importe le drapeau stocké
+   // (la sync peut marquer planned=false une séance future).
+   if(side==='previous'&&d>=todayKey&&entry.planned===true)continue;
    const dur=Math.max(0,Number(c.dur)||0),sport=c.sport||'bike';if(!dur)continue;
    hasTraining=true;duration+=dur;
    const tss=sessionLoad(c,dur);load+=tss;
@@ -782,6 +793,39 @@ function save(){
   return false;
  }
 }
+
+/* ===== Notifications locales (sync + repas) =====
+   Sans serveur push, ces notifications partent quand l'app/PWA est ouverte
+   ou récemment en arrière-plan. Le vrai push app fermée demande un serveur
+   d'envoi (voir NOTES-AMELIORATIONS.md). */
+async function notifyPerfmaster(title,body,tag){
+ try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  const reg=await navigator.serviceWorker.ready;
+  await reg.showNotification(title,{body,icon:'./icon.svg',tag:tag||'perfmaster',data:{url:'./'}});return true;
+ }catch(e){console.warn('Notification',e);return false;}}
+let MEAL_REMINDER_TIMER=null;const MEAL_REMINDERS_SENT=new Set();
+function scheduleMealReminders(){
+ clearTimeout(MEAL_REMINDER_TIMER);
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ if(CFG.mealReminders===false)return;
+ const lead=Math.max(0,Number(CFG.mealReminderMin)||15);
+ const tick=()=>{
+  try{
+   const today=iso(new Date());
+   if($('day').value===today&&PLAN&&Array.isArray(PLAN.ev)){
+    const now=new Date().getHours()*60+new Date().getMinutes(),logs=dayLogs();
+    PLAN.ev.forEach(e=>{
+     const key=today+':'+e.id;
+     if(e.t-lead<=now&&now<e.t&&!mealIsLogged(e.id,logs)&&!MEAL_REMINDERS_SENT.has(key)){
+      MEAL_REMINDERS_SENT.add(key);
+      notifyPerfmaster('🍽️ '+e.label+' à '+fm(e.t),'Dans '+Math.max(0,e.t-now)+' min · C '+e.c+' g · P '+e.p+' g · '+e.kcal+' kcal','meal-'+key);
+     }});
+   }
+  }catch(err){console.warn('Rappels repas',err);}
+  MEAL_REMINDER_TIMER=setTimeout(tick,30000);
+ };
+ tick();}
+
 function toast(m){const t=$("ts");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)}
 function count(el,v,suf){const a=parseFloat(el.dataset.v||0),t0=performance.now();el.dataset.v=v;(function s(n){const k=Math.min(1,(n-t0)/500);el.textContent=Math.round(a+(v-a)*k)+suf;if(k<1)requestAnimationFrame(s)})(t0)}
 function applyMultiSessionEnergy(P,dayKey){
@@ -895,7 +939,7 @@ function render(){
   else if(x.caf){h+=`<div class="ti" ${d}><div class="dot" style="background:var(--o)"></div><div class="tlb">${fm(x.t)}</div><div class="card c-p" onclick="openRide()"><div class="cn" style="font-size:.82rem">☕ Caféine · ${Math.round(3*P.kg/10)*10} mg</div></div></div>`}
   else{const e=x.e,dn=mealIsLogged(e.id,lg),nx=nextId==e,o=e.opts[0];
    const act=mealLogTotals(e.id,lg),hasAct=lg.some(l=>l.m==e.id);h+=`<div class="ti ${dn?"done":""} ${nx?"next":""} ${pastT(e.t)&&!nx?"past":""}" ${d}><div class="dot"></div><div class="tlb">${fm(e.t)}${nx?'<span class="nx">PROCHAIN</span>':""}</div><div class="card ${COL[e.type]}" onclick="openMeal('${e.id}')"><div class="ch"><div class="cn">${e.label}${e.bet?'<span class="bdg">🧃 betterave</span>':""}</div><div class="ck">${hasAct?kcalOf(act)+" / ":""}${e.kcal} kcal${hasAct?" consommées / cible":""}</div></div><div class="tg"><span style="color:#67e8f9">C ${hasAct?Math.round(act.c*10)/10+" / ":""}${e.c}g</span><span style="color:#6ee7b7">P ${hasAct?Math.round(act.p*10)/10+" / ":""}${e.p}g</span><span style="color:#fcd34d">F ${hasAct?Math.round(act.f*10)/10+" / ":""}${e.f}g</span></div>${hasAct?`<div class="ex" style="color:var(--g)">Ajouté/enregistré : C ${Math.round(act.c)} g · P ${Math.round(act.p)} g · L ${Math.round(act.f)} g · ${kcalOf(act)} kcal</div>`:''}<div class="ex">Ex. : ${o.items.map(i=>i.n.split(" (")[0].toLowerCase()).slice(0,3).join(" · ")}</div></div></div>`}});
- $("tl").innerHTML=h;$("tip").textContent=TIPS[MODE];{const P0=P,lg0=lg,nx0=isToday?P0.ev.find(e=>e.t>=now-30&&!mealIsLogged(e.id,lg0)):null;home(P0,nx0,isToday,intraInfo(P0));showOtherSessions(dk);racesUI();if(!P0.dur&&!daySessions.length){const c=document.querySelector('#v-home .c-w');if(c)c.outerHTML='<div class="card c-p"><div class="big">😴 Jour de repos</div><div class="ex">Priorité : sommeil, protéines et glucides modérés.</div></div>'}}enRender(P,lg,isPast?'past':isToday?'today':'future',now);dl();pmc(P);recup(P);cal();
+ $("tl").innerHTML=h;$("tip").textContent=TIPS[MODE];{const P0=P,lg0=lg,nx0=isToday?P0.ev.find(e=>e.t>=now-30&&!mealIsLogged(e.id,lg0)):null;home(P0,nx0,isToday,intraInfo(P0));showOtherSessions(dk);racesUI();if(!P0.dur&&!daySessions.length){const c=document.querySelector('#v-home .c-w');if(c)c.outerHTML='<div class="card c-p"><div class="big">😴 Jour de repos</div><div class="ex">Priorité : sommeil, protéines et glucides modérés.</div></div>'}}enRender(P,lg,isPast?'past':isToday?'today':'future',now);dl();pmc(P);recup(P);cal();scheduleMealReminders();
 }
 function openSheet(h){$("sh").innerHTML=h;$("ov").classList.add("on")}
 function closeSheet(){
@@ -912,26 +956,44 @@ function deletePlannedMeal(id){
 }
 const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function logsHtml(m){const l=dayLogs().filter(x=>x.m==m);return l.length?`<div class="hd">Enregistré (touche un item pour le modifier)</div>`+l.map(x=>`<div class="lg"><button type="button" class="lg-edit" onclick="editLogUI('${x.id}')" title="Modifier">${escHtml(x.n)}<br><small>C ${x.c} · P ${x.p} · F ${x.f} · ${kcalOf(x)} kcal · ✏️ modifier</small></button><button onclick="delLog('${x.id}')" aria-label="Supprimer">✕</button></div>`).join(""):""}
+function logQtyOf(x){
+ if(Number(x.qty)>0)return{qty:Number(x.qty),unit:x.unit||'g'};
+ const m=String(x.n||'').match(/·\s*(\d+(?:[.,]\d+)?)\s*(g|ml|portion\(s\))\s*$/);
+ if(m)return{qty:parseFloat(m[1].replace(',','.')),unit:m[2]==='portion(s)'?'portion(s)':m[2]};
+ return{qty:null,unit:'g'};}
 function editLogUI(id){const x=dayLogs().find(v=>String(v.id)===String(id));if(!x){toast('Item introuvable');return}
- const meals=(PLAN&&PLAN.ev)||[];
- openSheet(`<div class="mh"><div class="mt">✏️ Modifier l'item</div><button class="x" onclick="closeSheet()">✕</button></div>
- <div class="f full"><label>Nom</label><input id="elName" value="${escHtml(x.n)}"></div>
- <div class="fg"><div class="f"><label>Glucides (g)</label><input id="elC" type="number" min="0" step="0.1" value="${x.c}"></div>
+ const meals=(PLAN&&PLAN.ev)||[],q=logQtyOf(x),baseName=String(x.n||'').replace(/\s*·\s*\d+(?:[.,]\d+)?\s*(g|ml|portion\(s\))\s*$/,'');
+ const per=q.qty?{c:x.c/q.qty,p:x.p/q.qty,f:x.f/q.qty}:null;
+ openSheet(`<div class="mh"><div class="mt">✏️ Modifier la quantité</div><button class="x" onclick="closeSheet()">✕</button></div>
+ <div class="big" style="margin:.2rem 0 .6rem">${escHtml(baseName)}</div>
+ ${q.qty?`<div class="f full"><label>Quantité prise (${q.unit})</label><input id="elQty" type="number" min="0" step="1" value="${q.qty}" inputmode="decimal"></div>
+ <div class="row" style="gap:.4rem;margin:.4rem 0">${[20,50,80,100,150,200].map(v=>`<button type="button" class="ai-chip" onclick="document.getElementById('elQty').value=${v};document.getElementById('elQty').dispatchEvent(new Event('input'))">${v} ${q.unit}</button>`).join('')}</div>`
+ :`<div class="ex">Quantité d'origine inconnue pour cet item : ajuste les macros ci-dessous, ou supprime-le et re-logge-le avec une quantité (ex. « 80 g »).</div>`}
+ <div class="sb" id="elPreview"></div>
+ <details style="margin:.5rem 0"><summary style="cursor:pointer;color:var(--m);font-size:.82rem">Ajuster les macros manuellement (avancé)</summary>
+ <div class="fg" style="margin-top:.5rem"><div class="f"><label>Glucides (g)</label><input id="elC" type="number" min="0" step="0.1" value="${x.c}"></div>
  <div class="f"><label>Protéines (g)</label><input id="elP" type="number" min="0" step="0.1" value="${x.p}"></div>
- <div class="f"><label>Lipides (g)</label><input id="elF" type="number" min="0" step="0.1" value="${x.f}"></div>
- <div class="f"><label>Repas</label><select id="elMeal"><option value="ride" ${x.m==='ride'?'selected':''}>Fuel intra</option>${meals.map(e=>`<option value="${e.id}" ${x.m===e.id?'selected':''}>${escHtml(e.label)}</option>`).join('')}</select></div></div>
- <div class="sb" id="elKcal"></div>
+ <div class="f"><label>Lipides (g)</label><input id="elF" type="number" min="0" step="0.1" value="${x.f}"></div></div></details>
+ <div class="f full"><label>Repas</label><select id="elMeal"><option value="ride" ${x.m==='ride'?'selected':''}>Fuel intra</option>${meals.map(e=>`<option value="${e.id}" ${x.m===e.id?'selected':''}>${escHtml(e.label)}</option>`).join('')}</select></div>
  <button class="btn b" onclick="saveLogEdit('${x.id}')">💾 Enregistrer</button>
  <button class="btn" style="background:#7f1d1d" onclick="delLog('${x.id}');closeSheet()">🗑️ Supprimer cet item</button>`);
- const upd=()=>{const el=$('elKcal');if(el)el.textContent='Total : '+Math.round((+$('elC').value||0)*4+(+$('elP').value||0)*4+(+$('elF').value||0)*9)+' kcal';};
- ['elC','elP','elF'].forEach(i=>$(i).addEventListener('input',upd));upd();}
+ const upd=()=>{
+  if(per&&$('elQty')){const qty=Math.max(0,+$('elQty').value||0);
+   $('elC').value=Math.round(per.c*qty*10)/10;$('elP').value=Math.round(per.p*qty*10)/10;$('elF').value=Math.round(per.f*qty*10)/10;}
+  const c=+$('elC').value||0,p=+$('elP').value||0,f=+$('elF').value||0;
+  $('elPreview').innerHTML=`<b>C ${Math.round(c*10)/10} g · P ${Math.round(p*10)/10} g · F ${Math.round(f*10)/10} g · ${Math.round(c*4+p*4+f*9)} kcal</b>`;};
+ if($('elQty'))$('elQty').addEventListener('input',upd);
+ ['elC','elP','elF'].forEach(i=>$(i).addEventListener('input',()=>{const c=+$('elC').value||0,p=+$('elP').value||0,f=+$('elF').value||0;$('elPreview').innerHTML=`<b>C ${c} g · P ${p} g · F ${f} g · ${Math.round(c*4+p*4+f*9)} kcal</b>`;}));
+ upd();}
 function saveLogEdit(id){const k=$('day').value,logs=dayLogs(),x=logs.find(v=>String(v.id)===String(id));if(!x)return;
- const before=JSON.stringify(logs);
- x.n=$('elName').value.trim()||x.n;x.c=Math.max(0,Math.round((+$('elC').value||0)*10)/10);
+ const before=JSON.stringify(logs),q=logQtyOf(x);
+ x.c=Math.max(0,Math.round((+$('elC').value||0)*10)/10);
  x.p=Math.max(0,Math.round((+$('elP').value||0)*10)/10);x.f=Math.max(0,Math.round((+$('elF').value||0)*10)/10);
  x.m=$('elMeal').value;
+ if($('elQty')){const qty=Math.max(0,+$('elQty').value||0);x.qty=qty;x.unit=q.unit;
+  x.n=String(x.n||'').replace(/\s*·\s*\d+(?:[.,]\d+)?\s*(g|ml|portion\(s\))\s*$/,'')+' · '+qty+' '+q.unit;}
  try{persistLocal('gb27logs',JSON.stringify(LOGS))}catch(err){LOGS[k]=JSON.parse(before);toast('Modification non enregistrée : données conservées.');return;}
- closeSheet();render();toast('Item modifié, totaux recalculés ✓');}
+ closeSheet();render();toast('Quantité modifiée, totaux recalculés ✓');}
 const normFood=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const MEAL_AVOID_OPTIONS=['Arachides','Noix et amandes','Produits laitiers','Gluten / blé','Œufs','Poisson','Fruits de mer','Soja','Porc','Bœuf','Poulet','Dinde','Banane','Avoine','Riz','Pâtes','Miel','Légumineuses'];
 const MEAL_DIETS=['Aucune restriction','Végétarien','Végétalien','Pescétarien','Sans gluten','Sans lactose','Halal','Cétogène'];
@@ -971,14 +1033,14 @@ function openRide(){const P=PLAN,I=intraInfo(P);if(P.sport==="strength"||P.rate<
  <div class="sb">💧 Liquides : <b>${I.fl}</b><br>🧂 Sodium : <b>${I.na}</b><br>Évitez de boire au point de prendre du poids pendant la séance. Mesurez vos pertes par pesée avant/après pour personnaliser ces repères. ${I.hot?"(chaleur : réévalue les pertes de sueur)":I.cold?"(froid : la soif peut diminuer)":"(ajuste selon tes pertes réelles)"}</div>
  ${I.caf?`<div class="sb">${I.caf}</div>`:""}
  <button class="btn" onclick="logRide()">✅ Enregistrer le fuel intra</button>${logsHtml("ride")}`)}
-function push(m,n,c,p,f,kind){const day=$("day").value,logs=dayLogs(),before=logs.length;logs.push({id:Date.now()+""+Math.random().toString(36).slice(2,5),m,n,c:Math.round(c*10)/10,p:Math.round(p*10)/10,f:Math.round(f*10)/10,...(kind?{kind}: {})});
+function push(m,n,c,p,f,kind,extra){const day=$("day").value,logs=dayLogs(),before=logs.length;logs.push({id:Date.now()+""+Math.random().toString(36).slice(2,5),m,n,c:Math.round(c*10)/10,p:Math.round(p*10)/10,f:Math.round(f*10)/10,...(kind?{kind}: {}),...(extra||{})});
  if(kind==='food'){const e=PLAN&&PLAN.ev.find(x=>x.id==m);if(e){const a=mealLogTotals(m,logs),cal=kcalOf(a),ratio=(v,t)=>t>0?v/t:0;const macroHits=[ratio(a.c,e.c),ratio(a.p,e.p),ratio(a.f,e.f)].filter(v=>v>=.65).length;if(cal>=e.kcal*.75&&macroHits>=2&&!logs.some(x=>x.m===m&&x.kind==='auto'))logs.push({id:'auto_'+Date.now(),m,n:'Repas marqué comme consommé automatiquement',c:0,p:0,f:0,kind:'auto'});}}
  try{persistLocal('gb27logs',JSON.stringify(LOGS))}catch(err){logs.splice(before);console.error('Échec sauvegarde journal alimentaire',err);toast(err&&err.perfmasterQuota?'Stockage plein : entrée non enregistrée. Exportez vos données avant toute autre modification.':'Impossible d’enregistrer le journal. Aucune entrée n’a été confirmée.');return;}
  render();toast(kind==="food"?"Aliment ajouté au repas ✓":"Repas enregistré ✓") }
 function logOpt(id,i){const e=PLAN.ev.find(x=>x.id==id),o=e.opts[i];push(id,`${e.label} – ${o.title}`,o.c,o.p,o.f);openMeal(id)}
 function logRide(){push("ride","Fuel intra "+PLAN.rate+" g/h",PLAN.intraC,0,0);openRide()}
 function logFree(id){const f=SELF||findFood($("ff").value),g=+$("fg").value;if(!f||!g||g<=0){toast("Choisis un aliment et une quantité valide");return}if(f.c==null||f.p==null||f.f==null){toast("Valeurs nutritionnelles incomplètes : aliment non ajouté");return}const k=f.u=='p'?g:g/100;const src=f.source&&f.source!=='PERFMASTER'&&f.source!=='local'?' · '+f.source:'';
- if(f.on&&!FOODS.some(x=>x.n==f.n)){FOODS.push(Object.assign({},f,{on:0}));try{localStorage.setItem('gb27foods',JSON.stringify(FOODS))}catch(e){}}SELF=null;push(id,`${f.n}${src} · ${g}${f.u=='p'?' portion(s)':' g'}`,f.c*k,f.p*k,f.f*k,'food');openMeal(id)}
+ if(f.on&&!FOODS.some(x=>x.n==f.n)){FOODS.push(Object.assign({},f,{on:0}));try{localStorage.setItem('gb27foods',JSON.stringify(FOODS))}catch(e){}}SELF=null;push(id,`${f.n}${src} · ${g}${f.u=='p'?' portion(s)':' g'}`,f.c*k,f.p*k,f.f*k,'food',{qty:g,unit:f.u=='p'?'portion(s)':'g'});openMeal(id)}
 function delLog(id){const k=$("day").value,previous=dayLogs();LOGS[k]=previous.filter(x=>x.id!=id);try{persistLocal('gb27logs',JSON.stringify(LOGS))}catch(err){LOGS[k]=previous;console.error('Échec suppression journal',err);toast('Suppression non enregistrée : les données ont été conservées.');return;}render();const m=document.querySelector(".mt");if(PLAN&&$("ov").classList.contains("on")&&m){const t=m.textContent;t.includes("Fuel")?openRide():openMeal(PLAN.ev.find(e=>t.startsWith(e.label))?.id)}}
 function showOtherSessions(d){const ss=sessionList(d);if(!ss.length)return;const current=ACTIVE_SESSION_ID;const html=ss.map(x=>{const c=x.cfg||DEF,sp=c.sport||"bike",label=sportLabel(sp),detail=sp==="bike"?(c.watts?` · ${c.watts} W`:""):sp==="run"?` · allure ${c.pace||"5:30"}`:"";return `<div class="card c-w" style="margin:.45rem 0"><div class="ch"><div class="cn">${label} · ${c.dur||0} h${detail}</div><button class="x" onclick="editSession('${d}','${x.id}')">Modifier</button></div><div class="ex">Séance planifiée séparément</div></div>`}).join("");$('v-home').insertAdjacentHTML('beforeend',`<div class="hm"><div class="sec">Toutes les séances du jour (${ss.length})</div>${html}<button class="btn b" onclick="chooseSession('${d}')">+ Ajouter une séance</button></div>`)}
 function home(P,nx,isToday,I){
@@ -989,7 +1051,7 @@ function home(P,nx,isToday,I){
  if(!m)nh=`<div class="card c-p"><div class="big">🎉 Journée terminée</div><div class="ex">Tous les repas sont passés ou enregistrés.</div></div>`;
  else{const df=m.t-now,cd=isToday?(df>0?`⏱ dans ${df>=60?Math.floor(df/60)+" h ":""}${df%60} min`:"⏱ maintenant"):"";
   nh=`<div class="card ${COL[m.type]}" onclick="goMeal('${m.id}')"><div class="ch"><div class="big">${m.label}</div><div class="ck">${fm(m.t)}</div></div><div class="tg"><span style="color:#67e8f9">C ${m.c}g</span><span style="color:#6ee7b7">P ${m.p}g</span><span style="color:#fcd34d">F ${m.f}g</span><span>${m.kcal} kcal</span></div><div class="ex">Proposition : ${m.opts[0]?.title||"Aucune recette compatible avec les préférences"}</div>${cd?`<div class="cd">${cd}</div>`:""}<div class="ex">Touche pour voir les options et enregistrer.</div></div>`}
- $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Demain zone 2, 3 h')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}</div>`}
+ $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}${P.nutrition72h?`<div class="ex">${P.nutrition72h.nextDuration>0?`Demain vu par le calcul : ${P.nutrition72h.nextDuration} h d'entraînement.`:`⚠️ Aucune séance vue demain : si tu t'entraînes, planifie-la (bouton Planifier) ou synchronise ton programme pour que les glucides s'ajustent.`}</div>`:''}</div>`}
 function tab(n){
  const allowed=['home','board','train','recup','cal','course'];
  if(!allowed.includes(n))return false;
@@ -1057,11 +1119,15 @@ function dailyBaselineKcal(bmr,pal,wake,bed,sessions=[]){
   const net=Number.isFinite(Number(c.netKcal))?Number(c.netKcal):Math.max(0,gross-restKcal);
   totalNet+=Math.max(0,net);
  });
- const base=Math.max(0,Number(bmr)||0);
- if(totalDuration<1||totalNet<100)return Math.round(base*Math.max(1,Number(pal)||1));
- return Math.round(base);
+ const base=Math.max(0,Number(bmr)||0),palF=Math.max(1,Number(pal)||1);
+ // BUG corrigé (23 déc.) : la base tombait au BMR seul dès 1 h d'entraînement,
+ // ce qui sous-estimait la dépense d'environ 400-500 kcal (aucune activité de
+ // la vie quotidienne) et rendait les cibles glucides impossibles. On garde le
+ // PAL toute la journée, moins la part d'activité pendant les heures de séance
+ // (déjà comptée dans les calories nettes de la séance).
+ return Math.round(base*palF-base*(palF-1)*Math.min(totalDuration,24)/24);
 }
-function profInfo(){const kg=+$('pk').value||72,b=bmrCalc(kg),wake=CFG.wake||'07:30',bed=CFG.bedTime||'22:30',rest=dailyBaselineKcal(b,PROF.pal,wake,bed,[]),ride=dailyBaselineKcal(b,PROF.pal,wake,bed,[{cfg:{ride:'09:30',dur:4}}]);$('pinfo').innerHTML=`Métabolisme de base : <b>${b} kcal/24 h</b> (${PROF.bmrm>0?'mesuré':PROF.bf>0?'Cunningham, masse maigre':'Mifflin-St Jeor'})<br>Base quotidienne estimée au repos : <b>${rest} kcal</b><br>Base quotidienne avec 4 h de sport : <b>${ride} kcal</b> (BMR seul), avant d’ajouter les calories nettes de la séance.<br><small>Jour de repos : BMR × PAL. Jour avec entraînement : BMR seul + calories nettes de toutes les séances, sans coefficient PAL.</small>`}
+function profInfo(){const kg=+$('pk').value||72,b=bmrCalc(kg),wake=CFG.wake||'07:30',bed=CFG.bedTime||'22:30',rest=dailyBaselineKcal(b,PROF.pal,wake,bed,[]),ride=dailyBaselineKcal(b,PROF.pal,wake,bed,[{cfg:{ride:'09:30',dur:4}}]);$('pinfo').innerHTML=`Métabolisme de base : <b>${b} kcal/24 h</b> (${PROF.bmrm>0?'mesuré':PROF.bf>0?'Cunningham, masse maigre':'Mifflin-St Jeor'})<br>Base quotidienne estimée au repos : <b>${rest} kcal</b><br>Base quotidienne avec 4 h de sport : <b>${ride} kcal</b> (activité quotidienne incluse), avant d’ajouter les calories nettes de la séance.<br><small>Base = BMR × PAL (activité hors vélo), ajustée pendant les heures de séance, + calories nettes des séances.</small>`}
 
 const UI_TRANSLATIONS={'Calendrier':'Calendar','Accueil':'Home','Tableau de bord':'Dashboard','Aujourd’hui':'Today','Aujourd hui':'Today','Hier':'Yesterday','Demain':'Tomorrow','Plan du jour':'Daily plan','Entraînement sauvegardé ✓':'Workout saved ✓','Séance planifiée':'Scheduled workout','Toutes les séances du jour':'All workouts today','Prochaine course':'Next race','Aucune course à venir':'No upcoming races','Choisis un sport pour ajouter une séance.':'Choose a sport to add a workout.','Séance supprimée ✓':'Workout deleted ✓','Réveil habituel':'Usual wake-up time','Planification de la séance':'Workout planning','Début musculation':'Strength training start','Début course à pied':'Run start','Heure de départ course':'Run start time','Heure de début':'Start time','Puissance cible (W)':'Target power (W)','Allure course (min/km)':'Running pace (min/km)','Objectif ajusté du repas':'Adjusted meal target','Les repas suivants seront ajustés si possible.':'Later meals will be adjusted when possible.','Objectif ajusté':'Adjusted target','Ingrédients':'Ingredients','Quantité':'Quantity','Scanner un code-barres':'Scan a barcode','Code-barres':'Barcode','Créer un aliment personnalisé':'Create a custom food','Aliment ajouté au repas ✓':'Food added to meal ✓','Aliment ajouté ✓':'Food added ✓','Entraînement ajouté':'Workout added','Impossible de régénérer ce repas. Vérifie les préférences.':'Could not regenerate this meal. Check your preferences.','Préférences enregistrées ✓':'Preferences saved ✓','Repas enregistré ✓':'Meal logged ✓','Repas régénérés':'Meals regenerated','Profil enregistré ✓':'Profile saved ✓','Données & séances':'Data & workouts','Importer une séance (.tcx / .gpx)':'Import a workout (.tcx / .gpx)','Importer mes données':'Import my data','Exporter mes données':'Export my data','Synchronisation actuelle via Intervals.icu':'Current sync via Intervals.icu','Méthode scientifique & limites':'Scientific method & limitations','Aucune recette compatible':'No compatible recipe','Récupération':'Recovery','Course':'Race','Normal mode':'Normal mode','Heure de réveil habituelle (à régler une seule fois)':'Usual wake-up time (set once)','Préférences enregistrées — complète maintenant ton profil et tes paramètres':'Preferences saved — now complete your profile and settings','Les options intégrées seront filtrées selon ces choix.':'Built-in options will be filtered according to these choices.','Vérifie toujours les étiquettes en cas d’allergie : les recettes et bases externes ne garantissent pas l’absence de traces.':'Always check labels for allergies: recipes and external databases cannot guarantee absence of traces.','Aucune recette de la base actuelle ne respecte ces préférences. Modifie les exclusions ou ajoute une recette compatible.':'No recipe in the current database matches these preferences. Change exclusions or add a compatible recipe.','Accueil':'Home','Tableau de bord':'Dashboard','Calendrier':'Calendar','Récup':'Recovery','Course à pied':'Running','Course':'Race','Vélo':'Cycling','Musculation':'Strength training','Natation':'Swimming','Ski de fond':'Cross-country skiing','Heure de départ de':'Start time for','Entraînements':'Workouts','Entraînement du jour':'Today’s workout','Jour de repos':'Rest day','Objectif du jour':'Daily target','Objectifs nutritifs du jour':'Daily nutrition targets','Prochain repas':'Next meal','Premier repas du jour':'First meal of the day','Journée terminée':'Day complete','Tous les repas sont passés ou enregistrés.':'All meals have passed or been logged.','Enregistrés':'Logged','Glucides':'Carbs','Protéines':'Protein','Lipides':'Fat','Calories':'Calories','Souper':'Dinner','Repas du midi':'Lunch','Petit-déjeuner':'Breakfast','Petit-déjeuner (pré-sortie)':'Pre-workout breakfast','Petit-déjeuner léger (pré-sortie)':'Light pre-workout breakfast','Collation PM':'Afternoon snack','Collation du matin':'Morning snack','Collation pré-sortie':'Pre-workout snack','Collation de récupération':'Recovery snack','Collation du soir':'Evening snack','Déjeuner de récupération':'Recovery breakfast','Pré-sortie léger':'Light pre-workout snack','Régénérer tous les repas':'Regenerate all meals','Régénérer ce repas':'Regenerate this meal','Tous les repas ont été régénérés ✓':'All meals regenerated ✓','Nouvelle proposition générée ✓':'New meal suggestion generated ✓','Proposition':'Suggestion','Enregistrer ce repas':'Log this meal','Enregistrer l’option':'Log option','Préférences alimentaires':'Food preferences','Aliments à éviter':'Foods to avoid','Type d’alimentation':'Diet type','Aucune restriction':'No restrictions','Végétarien':'Vegetarian','Végétalien':'Vegan','Pescétarien':'Pescatarian','Sans gluten':'Gluten-free','Sans lactose':'Lactose-free','Halal':'Halal','Cétogène':'Keto','Arachides':'Peanuts','Noix et amandes':'Tree nuts and almonds','Produits laitiers':'Dairy','Gluten / blé':'Gluten / wheat','Œufs':'Eggs','Poisson':'Fish','Fruits de mer':'Shellfish','Soja':'Soy','Porc':'Pork','Bœuf':'Beef','Poulet':'Chicken','Dinde':'Turkey','Banane':'Banana','Avoine':'Oats','Riz':'Rice','Pâtes':'Pasta','Miel':'Honey','Légumineuses':'Legumes','Aliments à privilégier (facultatif, séparés par des virgules)':'Foods to prioritize (optional, comma-separated)','Enregistrer les préférences':'Save preferences','Préférences enregistrées ✓':'Preferences saved ✓','Profil':'Profile','Nom':'Name','Sexe':'Sex','Homme':'Male','Femme':'Female','Âge':'Age','Taille (cm)':'Height (cm)','Poids (kg)':'Weight (kg)','FTP (W)':'FTP (W)','% gras (optionnel)':'Body fat % (optional)','BMR mesuré (optionnel)':'Measured BMR (optional)','Activité hors vélo':'Activity outside cycling','Sédentaire (bureau)':'Sedentary (desk job)','Modérée':'Moderate','Très active':'Very active','Enregistrer':'Save','Annuler':'Cancel','Fermer':'Close','Paramètres':'Settings','Langue / Language':'Language','Synchroniser maintenant':'Sync now','Exporter mes données':'Export my data','Importer mes données':'Import my data','Se déconnecter':'Log out','Ajouter un entraînement':'Add a workout','AJOUTER UN ENTRAÎNEMENT':'ADD A WORKOUT','Choisis un sport pour ajouter une séance. Tu peux en planifier autant que tu veux dans la même journée. Les anciens plans enregistrés sont conservés ci-dessous.':'Choose a sport to add a workout. You can schedule as many as you want on the same day. Previously saved plans are kept below.','Modifier':'Edit','Supprimer':'Delete','Supprimer l’entraînement':'Delete workout','Heure de réveil habituelle (à régler une seule fois)':'Usual wake-up time (set once)','Ouvrir le plan journalier / nutrition':'Open daily plan / nutrition','Planification de la séance':'Workout planning','Planification':'Planning','Jour':'Day','Départ vélo':'Cycling start','Heure de départ vélo':'Cycling start time','Heure de départ course':'Run start time','Heure de début':'Start time','Durée (heures, précision 0,05 h ≈ 3 min)':'Duration (hours, 0.05 h ≈ 3 min)','Puissance cible (W)':'Target power (W)','Allure course (min/km)':'Running pace (min/km)','Spécificité 1 (vélo/course)':'Workout focus 1 (cycling/running)','Spécificité 2 (optionnelle)':'Workout focus 2 (optional)','Aucune (endurance)':'None (endurance)','Aucune':'None','VO2 max / intervalles':'VO2 max / intervals','Tempo / seuil':'Tempo / threshold','Sprints / explosivité':'Sprints / power','NORMAL':'NORMAL','PERTE DE POIDS':'TAPER','PERFORMANCE':'PERFORMANCE','MASSE':'MUSCLE GAIN','Caféine':'Caffeine','Betteraves':'Beetroot','Température chaude':'Hot conditions','Température froide':'Cold conditions','Mode normal : énergie et glucides ajustés à la charge réelle, protéines réparties sur la journée.':'Normal mode: energy and carbohydrates adjusted to actual workload, with protein distributed throughout the day.','Perte de poids : réduction de la charge d’entraînement, maintien de l’énergie et des glucides nécessaires à la compétition. Ce mode ne crée pas de déficit calorique.':'Taper: reduce training load while maintaining sufficient energy and carbohydrates for competition. This mode does not create an energy deficit.','Performance : carburant adapté à la durée, à l’intensité et aux objectifs de la séance. Aucun supplément automatique de glucides sans justification.':'Performance: fueling matched to session duration, intensity and goals. No automatic carbohydrate increase without justification.','Préférences alimentaires et repas':'Food preferences and meals','Connexions aux plateformes':'Platform connections','État actuel : cette version peut lire des données via Intervals.icu avec ta clé API. Ce n’est pas encore une connexion OAuth officielle directe à Garmin, Wahoo ou WHOOP. N’entre jamais un mot de passe Garmin/WHOOP ici.':'Current status: this version can read data through Intervals.icu using your API key. It does not yet provide direct official OAuth connections to Garmin, Wahoo or WHOOP. Never enter a Garmin/WHOOP password here.','Méthode scientifique & limites':'Scientific method & limitations','Données & séances':'Data & workouts','Ajouter un aliment à ce repas':'Add food to this meal','Rechercher un aliment…':'Search for a food…','Créer un aliment personnalisé':'Create a custom food','Nom requis':'Name required','Repas enregistré':'Meal logged','Total déjà ajouté à ce repas':'Total already added to this meal','Objectif ajusté du repas':'Adjusted meal target','Pas de glucides intra-séance calculés pour la musculation.':'No intra-workout carbs calculated for strength training.','Pas de glucides intra recommandés pour cette durée.':'No intra-workout carbs recommended for this duration.','Repos':'Rest','Facile':'Easy','Dur':'Hard','Très frais':'Very fresh','Frais':'Fresh','Neutre':'Neutral','Charge productive':'Productive load','Surcharge':'Overload','Profil enregistré ✓':'Profile saved ✓','Entraînement sauvegardé ✓':'Workout saved ✓','Entraînement supprimé ✓':'Workout deleted ✓','Aucune recette de la base actuelle ne respecte ces préférences. Modifie les exclusions ou ajoute une recette compatible.':'No recipe in the current database matches these preferences. Change exclusions or add a compatible recipe.','Proposition :':'Suggestion:','Ex. :':'E.g.:','Enregistrer cette option':'Log this option','Préférences enregistrées — complète maintenant ton profil et tes paramètres':'Preferences saved — now complete your profile and settings','Ajouter':'Add','Importer':'Import','Date':'Date','Objectif':'Goal','Détails / étape':'Details / stage','Aucune course pour l’instant : utilise + Ajouter ou Importer.':'No races yet: use + Add or Import.','Synchronisation actuelle via Intervals.icu':'Current sync via Intervals.icu','Clé API Intervals.icu':'Intervals.icu API key','ID athlète (0 = moi)':'Athlete ID (0 = me)','Enregistrer les données':'Save data','Le recalcul a échoué. Réessaie après avoir vérifié les paramètres.':'Recalculation failed. Check your settings and try again.','Régénération du repas':'Meal regeneration','Les lipides sont calculés dans une fourchette de 20 à 30 % de l’énergie quotidienne (minimum et maximum en grammes calculés selon les calories du jour); les glucides reçoivent le solde. Les protéines sont à 1,8 g/kg au repos et de 2,0 à 2,2 g/kg selon la dépense nette des entraînements. Les calories affichées sont des estimations, pas une mesure directe.':'Displayed calories are estimates, not direct measurements.','Rester connecté':'Stay signed in','Nom d’utilisateur':'Username','Mot de passe (4 caractères min.)':'Password (at least 4 characters)','Créer le compte':'Create account','Se connecter':'Sign in','J’ai déjà un compte':'I already have an account','Créer un compte':'Create an account','Ce nom existe déjà.':'This username already exists.','Mot de passe incorrect.':'Incorrect password.','Stockage indisponible : ouvre l’app depuis le lien publié.':'Storage unavailable: open the app from its published link.'
 ,"Enregistré":"Logged","Calories consommées / prévues":"Calories consumed / planned","Supprimer ce repas de la journée":"Remove this meal from the day","Repas supprimé et objectifs redistribués ✓":"Meal removed and targets redistributed ✓","Intensité musculation":"Strength training intensity","Légère · technique / repos longs":"Light · technique / long rests","Modérée · séries classiques":"Moderate · standard sets","Élevée · séries exigeantes / repos courts":"High · demanding sets / short rests","Heure de départ vélo":"Cycling start time","Heure de départ course":"Run start time","Heure de début":"Start time","Poids (kg)":"Body weight (kg)","Durée (heures, précision 0,05 h ≈ 3 min)":"Duration (hours, 0.05 h ≈ 3 min)","Course à pied":"Running","Musculation":"Strength training","Départ vélo":"Cycling start time","Glucides":"Carbs","Protéines":"Protein","Lipides":"Fat","Petit-déjeuner":"Breakfast","Déjeuner":"Lunch","Souper":"Dinner","Collation du matin":"Morning snack","Collation du soir":"Evening snack","Collation de récupération":"Recovery snack","Préférences alimentaires et repas":"Food and meal preferences"};
@@ -1075,7 +1141,7 @@ try{if(!localStorage.getItem('gb27lang'))localStorage.setItem('gb27lang','fr')}c
 let uiTranslationBusy=false;const uiLangObserver=new MutationObserver(()=>{if(uiTranslationBusy)return;uiTranslationBusy=true;try{applyUiTranslations()}finally{uiTranslationBusy=false}});
 function startUiTranslation(){applyUiTranslations();uiLangObserver.observe(document.body,{childList:true,subtree:true,characterData:true})}
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',startUiTranslation);else startUiTranslation();
-function openProf(){const p=PROF;openSheet(`<div class='mh'><div class='mt'>⚙️ Profil</div><button class='x' onclick='closeSheet()'>✕</button></div><div class='f full'><label>Langue / Language</label><select id='uiLang' onchange='setUiLanguage(this.value)'><option value='fr'>Français</option><option value='en'>English</option></select></div><div class='fg'><div class='f'><label>Nom</label><input id='pn' value='${p.name||''}'></div><div class='f'><label>Sexe</label><select id='ps'><option value='m' ${p.sex=='m'?'selected':''}>Homme</option><option value='f' ${p.sex=='f'?'selected':''}>Femme</option></select></div><div class='f'><label>Âge</label><input type='number' id='pa' value='${p.age}'></div><div class='f'><label>Taille (cm)</label><input type='number' id='ph' value='${p.h}'></div><div class='f'><label>Poids (kg)</label><input type='number' id='pk' value='${$('kg').value}'></div><div class='f'><label>FTP (W)</label><input type='number' id='pf' value='${$('ftp').value}'></div><div class='f'><label>% gras (optionnel)</label><input type='number' id='pb' value='${p.bf||''}'></div><div class='f'><label>BMR mesuré (optionnel)</label><input type='number' id='pm' value='${p.bmrm||''}'></div><div class='f full'><label>Glucides habituels au déjeuner (g, optionnel)</label><input type='number' id='pbk' value='${p.bkC||''}'></div><div class='f'><label>Heure habituelle du souper</label><input type='time' id='pDinner' value='${CFG.dinnerTime||'19:15'}'></div><div class='f'><label>Heure habituelle du coucher</label><input type='time' id='pBed' value='${CFG.bedTime||'22:30'}'></div><div class='f full'><label>Activité hors vélo</label><select id='pp'>${[[1.3,'Sédentaire (bureau)'],[1.4,'Modérée'],[1.5,'Très active']].map(o=>`<option value='${o[0]}' ${p.pal==o[0]?'selected':''}>${o[1]} ×${o[0]}</option>`).join('')}</select></div></div><div class='f full' style='margin:.7rem 0'><label class='cc'><input type='checkbox' id='pMealSuggestions' ${CFG.mealSuggestions===false?'':'checked'} style='width:auto'><span>Afficher les suggestions de repas</span></label></div><div class='hd'>🔔 Notifications PERFMASTER</div><div class='sb'>Autorisez les notifications pour recevoir les rappels de séance, de repas et de récupération. Le bouton de test vérifie immédiatement l'affichage sur cet appareil.</div><button class='btn b' onclick='enablePerfmasterNotifications()'>Activer les notifications</button><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='testPerfmasterNotification()'>Envoyer une notification test</button><div class='ex' id='notificationStatus'>État : ${('Notification' in window)?Notification.permission:'non pris en charge par ce navigateur'}</div><div class='hd'>Connexions aux plateformes</div>
+function openProf(){const p=PROF;openSheet(`<div class='mh'><div class='mt'>⚙️ Profil</div><button class='x' onclick='closeSheet()'>✕</button></div><div class='f full'><label>Langue / Language</label><select id='uiLang' onchange='setUiLanguage(this.value)'><option value='fr'>Français</option><option value='en'>English</option></select></div><div class='fg'><div class='f'><label>Nom</label><input id='pn' value='${p.name||''}'></div><div class='f'><label>Sexe</label><select id='ps'><option value='m' ${p.sex=='m'?'selected':''}>Homme</option><option value='f' ${p.sex=='f'?'selected':''}>Femme</option></select></div><div class='f'><label>Âge</label><input type='number' id='pa' value='${p.age}'></div><div class='f'><label>Taille (cm)</label><input type='number' id='ph' value='${p.h}'></div><div class='f'><label>Poids (kg)</label><input type='number' id='pk' value='${$('kg').value}'></div><div class='f'><label>FTP (W)</label><input type='number' id='pf' value='${$('ftp').value}'></div><div class='f'><label>% gras (optionnel)</label><input type='number' id='pb' value='${p.bf||''}'></div><div class='f'><label>BMR mesuré (optionnel)</label><input type='number' id='pm' value='${p.bmrm||''}'></div><div class='f full'><label>Glucides habituels au déjeuner (g, optionnel)</label><input type='number' id='pbk' value='${p.bkC||''}'></div><div class='f'><label>Heure habituelle du souper</label><input type='time' id='pDinner' value='${CFG.dinnerTime||'19:15'}'></div><div class='f'><label>Heure habituelle du coucher</label><input type='time' id='pBed' value='${CFG.bedTime||'22:30'}'></div><div class='f full'><label>Activité hors vélo</label><select id='pp'>${[[1.3,'Sédentaire (bureau)'],[1.4,'Modérée'],[1.5,'Très active']].map(o=>`<option value='${o[0]}' ${p.pal==o[0]?'selected':''}>${o[1]} ×${o[0]}</option>`).join('')}</select></div></div><div class='f full' style='margin:.7rem 0'><label class='cc'><input type='checkbox' id='pMealSuggestions' ${CFG.mealSuggestions===false?'':'checked'} style='width:auto'><span>Afficher les suggestions de repas</span></label></div><div class='hd'>🔔 Notifications PERFMASTER</div><div class='sb'>Autorisez les notifications pour recevoir les rappels de séance, de repas et de récupération. Le bouton de test vérifie immédiatement l'affichage sur cet appareil.</div><button class='btn b' onclick='enablePerfmasterNotifications()'>Activer les notifications</button><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='testPerfmasterNotification()'>Envoyer une notification test</button><div class='ex' id='notificationStatus'>État : ${('Notification' in window)?Notification.permission:'non pris en charge par ce navigateur'}</div><div class='f full'><label>Rappel avant les repas</label><select id='pMealRemind'><option value='0' ${CFG.mealReminders===false?'selected':''}>Désactivé</option><option value='10' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===10?'selected':''}>10 min avant</option><option value='15' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===15?'selected':''}>15 min avant</option><option value='30' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===30?'selected':''}>30 min avant</option></select><small class='ex'>Notification aussi quand tes entraînements sont synchronisés. L'app doit être ouverte ou récemment en arrière-plan.</small></div><div class='hd'>Connexions aux plateformes</div>
 <div class='sb'>État actuel : cette version peut lire des données via Intervals.icu avec ta clé API. Ce n’est pas encore une connexion OAuth officielle directe à Garmin, Wahoo ou WHOOP. N’entre jamais un mot de passe Garmin/WHOOP ici.</div>
 <div class='ex'>Pour activer des connexions directes par compte, PERFMASTER devra être hébergé avec un serveur sécurisé, des identifiants développeur approuvés et OAuth. Les clés privées ne doivent jamais être stockées dans le HTML ou dans localStorage.</div>
 <div class='ex'><a href='https://developerportal.garmin.com/developer-programs/connect-developer-api' target='_blank' rel='noopener' style='color:var(--cy)'>Garmin Connect Developer</a> · <a href='https://developers.wahooligan.com/cloud' target='_blank' rel='noopener' style='color:var(--cy)'>Wahoo Cloud API</a> · <a href='https://developer.whoop.com/docs/developing/overview/' target='_blank' rel='noopener' style='color:var(--cy)'>WHOOP Developer</a></div>
@@ -1099,7 +1165,7 @@ async function enablePerfmasterNotifications(){
    }
   }
   await reg.showNotification('PERFMASTER activé',{body:'Les notifications sont autorisées sur cet appareil.',icon:'./icon.svg',tag:'perfmaster-enabled'});
-  toast('Notifications activées ✓');return true;
+  toast('Notifications activées ✓');scheduleMealReminders();return true;
  }catch(e){console.error('Notifications PERFMASTER',e);toast('Activation impossible : '+(e.message||'vérifiez les autorisations'));return false;}
 }
 async function testPerfmasterNotification(){
@@ -1107,7 +1173,7 @@ async function testPerfmasterNotification(){
  const reg=await navigator.serviceWorker.ready;await reg.showNotification('Test PERFMASTER',{body:'Votre téléphone affiche correctement les notifications.',icon:'./icon.svg',tag:'perfmaster-test',data:{url:'./'}});toast('Notification test envoyée ✓');
  }catch(e){console.error(e);toast('Échec du test de notification');}
 }
-function saveProf(){CFG.dinnerTime=$('pDinner').value||'19:15';CFG.bedTime=$('pBed').value||'22:30';CFG.mealSuggestions=$('pMealSuggestions')?$('pMealSuggestions').checked:true;try{localStorage.setItem('gb27cfg',JSON.stringify(CFG))}catch(e){}PROF=Object.assign(PROF,{name:$('pn').value,sex:$('ps').value,age:+$('pa').value||30,h:+$('ph').value||178,bf:+$('pb').value||0,bmrm:+$('pm').value||0,pal:+$('pp').value,bkC:+$('pbk').value||0,ikey:$('pik').value.trim(),iid:$('pii').value.trim()||'0'});$('kg').value=+$('pk').value||72;$('ftp').value=+$('pf').value||280;try{localStorage.setItem('gb27prof',JSON.stringify(PROF))}catch(e){}if(!save())return;closeSheet();render();startAutoSyncIv();toast('Profil enregistré ✓')}
+function saveProf(){if($('pMealRemind')){const v=Number($('pMealRemind').value);CFG.mealReminders=v>0;if(v>0)CFG.mealReminderMin=v;}CFG.dinnerTime=$('pDinner').value||'19:15';CFG.bedTime=$('pBed').value||'22:30';CFG.mealSuggestions=$('pMealSuggestions')?$('pMealSuggestions').checked:true;try{localStorage.setItem('gb27cfg',JSON.stringify(CFG))}catch(e){}PROF=Object.assign(PROF,{name:$('pn').value,sex:$('ps').value,age:+$('pa').value||30,h:+$('ph').value||178,bf:+$('pb').value||0,bmrm:+$('pm').value||0,pal:+$('pp').value,bkC:+$('pbk').value||0,ikey:$('pik').value.trim(),iid:$('pii').value.trim()||'0'});$('kg').value=+$('pk').value||72;$('ftp').value=+$('pf').value||280;try{localStorage.setItem('gb27prof',JSON.stringify(PROF))}catch(e){}if(!save())return;closeSheet();render();startAutoSyncIv();toast('Profil enregistré ✓')}
 function pmc(P){const sel=$('day').value,ft=+$('ftp').value||280,T=k=>{const hasList=Object.prototype.hasOwnProperty.call(SESSIONS,k)&&Array.isArray(SESSIONS[k]),entries=hasList&&SESSIONS[k].length?SESSIONS[k]:(PLANS[k]&&Number(PLANS[k].dur)>0?[{cfg:PLANS[k]}]:[]);return entries.reduce((sum,x)=>{const c=x&&x.cfg;if(!c)return sum;const dur=Math.max(0,Number(c.dur)||0),sport=c.sport||'bike';if(!dur||sport==='strength')return sum;const level=c.enduranceIntensity||'moderate',i=sport==='bike'?(Number(c.watts)>0?Number(c.watts)/ft:.7):sport==='run'?.75:sport==='swim'?({easy:.55,moderate:.7,hard:.9}[level]||.7):sport==='ski'?({easy:.55,moderate:.75,hard:.95}[level]||.75):0;return sum+dur*i*i*100;},0)};
  let c=0,a=0;const o=[],s0=new Date(sel+'T12:00');
  for(let i=-42;i<=7;i++){const d=new Date(s0);d.setDate(s0.getDate()+i);const t=T(iso(d)),c0=c,a0=a;c+=(t-c)/42;a+=(t-a)/7;o.push({i,t,c,a,s:c0-a0})}
@@ -1240,7 +1306,7 @@ $('sh').onclick=e=>{const r=e.target.closest('[data-fi]');if(r){const food=FRES[
 let ACTIVE_FOOD_MEAL=null;
 function openFoodQuantity(food,mealId){if(!food||!mealId)return;SELF=food;const unit=food.u==='p'?'portion(s)':'g';const src=food.source||'Base locale';openSheet(`<div class="mh"><div class="mt">Ajouter un aliment</div><button class="x" onclick="openMeal('${mealId}')">✕</button></div><div class="opt"><div class="ot">${escFood(food.n)}</div><div class="ex">${escFood(src)}${food.brand?' · '+escFood(food.brand):''}</div><div class="tg"><span>C ${food.c==null?'—':food.c} g</span><span>P ${food.p==null?'—':food.p} g</span><span>L ${food.f==null?'—':food.f} g</span><span>pour 100 g</span></div></div><div class="f full"><label for="foodQty">Quantité (${unit})</label><input id="foodQty" type="number" min="0.1" step="any" value="${food.u==='p'?1:100}" inputmode="decimal" oninput="previewFoodQuantity()"></div><div id="foodPreview" class="meal-total"></div><button class="btn b" onclick="confirmFoodQuantity('${mealId}')">＋ Ajouter au repas</button><button class="btn" style="background:var(--cd);color:var(--t);border:1px solid var(--bd)" onclick="openMeal('${mealId}')">Annuler</button>`);ACTIVE_FOOD_MEAL=mealId;previewFoodQuantity()}
 function previewFoodQuantity(){const q=+$('foodQty')?.value||0;if(!SELF||!$('foodPreview'))return;const k=SELF.u==='p'?q:q/100;const c=SELF.c==null?null:SELF.c*k,p=SELF.p==null?null:SELF.p*k,f=SELF.f==null?null:SELF.f*k;$('foodPreview').innerHTML=`<b>Valeurs pour cette quantité</b><div class="tg"><span>C ${c==null?'—':Math.round(c*10)/10} g</span><span>P ${p==null?'—':Math.round(p*10)/10} g</span><span>L ${f==null?'—':Math.round(f*10)/10} g</span><span>${c==null||p==null||f==null?'—':Math.round((c*4+p*4+f*9))+' kcal'}</span></div>`}
-function confirmFoodQuantity(mealId){const q=+$('foodQty')?.value||0;if(!SELF||q<=0){toast('Entre une quantité valide');return}if(SELF.c==null||SELF.p==null||SELF.f==null){toast('Valeurs nutritionnelles incomplètes : aliment non ajouté');return}const f=SELF,k=f.u==='p'?q:q/100,src=f.source&&f.source!=='PERFMASTER'&&f.source!=='local'?' · '+f.source:'';if(f.on&&!FOODS.some(x=>x.n===f.n)){FOODS.push(Object.assign({},f,{on:0}));try{localStorage.setItem('gb27foods',JSON.stringify(FOODS))}catch(e){}}SELF=null;ACTIVE_FOOD_MEAL=null;push(mealId,`${f.n}${src} · ${q}${f.u==='p'?' portion(s)':' g'}`,f.c*k,f.p*k,f.f*k,'food');openMeal(mealId)}
+function confirmFoodQuantity(mealId){const q=+$('foodQty')?.value||0;if(!SELF||q<=0){toast('Entre une quantité valide');return}if(SELF.c==null||SELF.p==null||SELF.f==null){toast('Valeurs nutritionnelles incomplètes : aliment non ajouté');return}const f=SELF,k=f.u==='p'?q:q/100,src=f.source&&f.source!=='PERFMASTER'&&f.source!=='local'?' · '+f.source:'';if(f.on&&!FOODS.some(x=>x.n===f.n)){FOODS.push(Object.assign({},f,{on:0}));try{localStorage.setItem('gb27foods',JSON.stringify(FOODS))}catch(e){}}SELF=null;ACTIVE_FOOD_MEAL=null;push(mealId,`${f.n}${src} · ${q}${f.u==='p'?' portion(s)':' g'}`,f.c*k,f.p*k,f.f*k,'food',{qty:q,unit:f.u==='p'?'portion(s)':'g'});openMeal(mealId)}
 let SCAN_STREAM=null,SCAN_FRAME=0;
 function stopScanner(){
  const frame=SCAN_FRAME;SCAN_FRAME=0;
@@ -1367,6 +1433,7 @@ async function syncIv(silent=false){
   }
   try{loadDay();render();cal();}catch(uiError){console.error('Rafraîchissement après synchronisation:',uiError);}
   const summary='Intervals.icu : '+activityCount+' activité(s), '+eventCount+' séance(s) planifiée(s), '+wellCount+' jour(s) de récupération importé(s).'+(usedFallback?' ID athlète validé sous la forme '+selectedAthlete+'.':'');
+  if(activityCount||eventCount)notifyPerfmaster('🏋️ Entraînements synchronisés',activityCount+' activité(s) et '+eventCount+' séance(s) planifiée(s) importées.','perfmaster-sync');
   if(errors.length){console.warn('Synchronisation partielle Intervals.icu',errors);setStatus(summary+' Attention : '+errors.join(' | '));if(!silent)toast(summary+' Voir le détail dans Connexions.');}
   else{setStatus(summary);if(!silent)toast(summary);}
   return{activities:activityCount,planned:eventCount,wellness:wellCount,errors};
@@ -1438,28 +1505,14 @@ setDay(0);loadDay();render();updateSportFields();if(sessionStorage.getItem('gb27
 window.addEventListener('error',e=>{console.error('Erreur d’interface PERFMASTER:',e.error||e.message);if(window.__ok&&$('ts'))toast('Une action a rencontré une erreur. Réessayez; vos données locales ne sont pas réinitialisées.');});
 window.addEventListener('unhandledrejection',e=>{console.error('Action PERFMASTER interrompue:',e.reason);if(window.__ok&&$('ts'))toast('Une opération a échoué. L’application reste utilisable.');});
 </script><script>
-/* ===== Assistant IA PERFMASTER =====
-   Local d'abord : parseur français pour logger un repas, planifier une
-   séance et répondre sur les cibles du jour, sans aucune clé.
-   IA externe : le front appelle /api/ai (Cloudflare Pages Function), qui
-   lit le secret GEMINI_API_KEY côté serveur et appelle Gemini (texte +
-   vision). La clé n'est jamais dans le navigateur. Sans secret configuré,
-   repli propre sur le parseur local. Toute action proposée par l'IA
-   demande une confirmation avant d'écrire dans les données.
-   Abonnement : CFG.plan vaut 'free' ou 'pro' (préparation). Aucun paiement
-   n'est simulé; brancher Stripe côté backend avant d'activer une garde. */
+/* ===== Assistant IA PERFMASTER (détails techniques dans NOTES-AMELIORATIONS.md) ===== */
 const aiNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/,/g,'.');
 const aiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let AI_GREETED=false,AI_PENDING=null;
 function aiToggle(force){const p=$('aiPanel');const on=force===undefined?!p.classList.contains('on'):!!force;
  p.classList.toggle('on',on);
- if(on){if($('aiPlan'))$('aiPlan').value=CFG.plan||'free';
-  if(!AI_GREETED){AI_GREETED=true;aiSay("Salut ! Dis-moi ce que tu as mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), ta séance (« demain zone 2, 3 h »), envoie une photo de ton repas, ou demande tes cibles du jour.");}
+ if(on){if(!AI_GREETED){AI_GREETED=true;aiSay("Salut ! Dis-moi ce que tu as mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), ta séance (« je vais rouler 3 h à 10 h en zone 2 »), envoie une photo de ton repas, ou demande tes cibles du jour.");}
   setTimeout(()=>$('aiInput')?.focus(),60);}}
-function aiSettingsToggle(){$('aiSettings').classList.toggle('on')}
-function aiSaveSettings(){CFG.plan=$('aiPlan').value;delete CFG.aiKey;
- try{localStorage.setItem('gb27cfg',JSON.stringify(CFG))}catch(e){}
- aiSay("Réglages enregistrés. L'IA Gemini passe par le serveur Cloudflare (/api/ai) dès que le secret GEMINI_API_KEY est configuré; sinon je reste en mode local.");}
 function aiSay(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg bot';
  d.innerHTML=(img?`<img src="${img}" alt="Photo du repas">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;return d;}
 function aiMe(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg me';
@@ -1476,7 +1529,7 @@ async function aiSendText(text){aiMe(text);
   const r=await aiGeminiText(text).catch(()=>null);
   if(r&&aiHandleAiAction(r))return;
   if(r&&r.reply){aiSay(r.reply);return;}
-  aiSay("Je n'ai pas compris en mode local, et l'IA serveur n'a pas répondu (secret GEMINI_API_KEY peut-être pas encore configuré sur Cloudflare). Essaie : « j'ai mangé 2 bananes et 80 g d'avoine », « demain zone 2, 3 h » ou « mes cibles du jour ».");
+  aiSay("Je n'ai pas compris. Essaie : « j'ai mangé 2 bananes et 80 g d'avoine », « je vais rouler 3 h à 10 h en zone 2 » ou « mes cibles du jour ».");
  }catch(err){console.error(err);aiSay("Oups, quelque chose a échoué. Tes données n'ont pas été modifiées.");}}
 /* ---- Voix ---- */
 function aiVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1490,11 +1543,11 @@ function aiVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecogni
 function aiPhotoChosen(input){const file=input.files&&input.files[0];input.value='';if(!file)return;
  const reader=new FileReader();
  reader.onload=async()=>{const dataUrl=reader.result;aiMe('📷 Photo de mon repas',dataUrl);
-  aiSay('J’analyse la photo avec Gemini (via le serveur Cloudflare)…');
+  aiSay('J’analyse ta photo…');
   try{const r=await aiGeminiPhoto(dataUrl);
    if(r&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Photo analysée');}
    else aiSay("Je n'ai pas réussi à identifier les aliments. Décris-moi le repas en texte et je le logge.");
-  }catch(err){console.error(err);aiSay("L'analyse photo n'a pas répondu. Si le secret GEMINI_API_KEY n'est pas encore configuré sur Cloudflare, c'est normal : ajoute-le dans Pages → Settings → Environment variables, redéploie, et réessaie. En attendant, décris-moi le repas en texte, je le logge quand même.");}};
+  }catch(err){console.error(err);aiSay("L'analyse photo n'est pas disponible pour le moment. Décris-moi le repas en texte et je le logge.");}};
  reader.readAsDataURL(file);}
 /* ---- Gemini (point d'intégration) ---- */
 async function aiGemini(payload){
@@ -1517,8 +1570,8 @@ function aiHandleAiAction(r){
     try{persistLocal('gb27logs',JSON.stringify(LOGS));}catch(e){}
     render();aiSay('Modifié, totaux recalculés ✓');}],['Non',()=>aiSay('Ok, rien changé.')]]);return true;}
  if(r.action==='plan_session'&&r.date){const label=r.label||('Séance '+(r.sport||'bike'));
-  aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${r.date} ?`);
-  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(r.date,r.sport||'bike',Number(r.hours)||1,r.zone,label)],
+  aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${r.date}${r.time?' à '+r.time:''} ?`);
+  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(r.date,r.sport||'bike',Number(r.hours)||1,r.zone,label,r.time||null)],
              ['Non',()=>aiSay('Ok, rien ajouté.')]]);return true;}
  return false;}
 /* ---- Logger un repas ---- */
@@ -1568,7 +1621,7 @@ function aiConfirmFoods(foods,title){
  const meal=aiMealFor('');
  aiSay(title+' :\n'+foods.map(x=>`• ${x.name} — C ${Math.round(x.c)} · P ${Math.round(x.p)} · F ${Math.round(x.f)}`).join('\n')
   +`\nTotal : ${Math.round(tot.c*4+tot.p*4+tot.f*9)} kcal → ${meal?meal.label:'repas du jour'}. Je logge ?`);
- aiActions([['✅ Oui, logge',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food'));
+ aiActions([['✅ Oui, logge',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food',x.grams?{qty:x.grams,unit:'g'}:null));
     aiSay('Loggé ✓ Tu peux modifier chaque item en le touchant dans le repas.');}],
   ['Non',()=>aiSay('Ok, rien loggé. Dis-moi les bonnes quantités si tu veux réessayer.')]]);}
 /* ---- Planifier une séance ---- */
@@ -1585,10 +1638,10 @@ function aiParseDate(t){const today=new Date();today.setHours(12,0,0,0);
  if(m2){const d=new Date(today.getFullYear(),Number(m2[2])-1,Number(m2[1]),12);
   if(d<today)d.setFullYear(d.getFullYear()+1);return isoD(d);}
  return null;}
-function aiAddSession(date,sport,hours,zone,label){
+function aiAddSession(date,sport,hours,zone,label,start){
  const ftp=Number($('ftp')?.value)||320;
  const zoneW={1:.55,2:.68,3:.82,4:.95,5:1.1};
- const cfg=Object.assign({},DEF,PLANS[date]||{},{sport,dur:String(hours),
+ const cfg=Object.assign({},DEF,PLANS[date]||{},{sport,dur:String(hours),ride:start||(PLANS[date]&&PLANS[date].ride)||'09:30',
   watts:String(Math.round(ftp*(zoneW[zone]||.68))),
   s1:/vo2/.test(aiNorm(label||''))?'vo2':/sprint/.test(aiNorm(label||''))?'sprint':/tempo|seuil/.test(aiNorm(label||''))?'tempo':'none',
   s2:'none'});
@@ -1602,14 +1655,14 @@ function aiAddSession(date,sport,hours,zone,label){
  if($('day').value===date){loadDay();}
  render();try{cal();}catch(e){}
  const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
- aiSay(`Séance ajoutée ✓ ${dlabel} : ${label||sport}, ${hours} h${sport==='bike'?' à ~'+cfg.watts+' W':''}. Ta nutrition de cette journée et la fenêtre 72 h autour sont recalculées.`);
+ aiSay(`Séance ajoutée ✓ ${dlabel} à ${cfg.ride} : ${label||sport}, ${hours} h${sport==='bike'?' à ~'+cfg.watts+' W':''}. Les repas autour et la fenêtre 72 h sont recalculés avec cette heure.`);
  aiActions([['↩️ Annuler cette séance',()=>{SESSIONS[date]=(SESSIONS[date]||[]).filter(x=>x.id!==id);
    try{persistLocal('gb27sessions',JSON.stringify(SESSIONS));}catch(e){}
    render();try{cal();}catch(e){}aiSay('Séance retirée.');}]]);}
 /* ---- Parseur local principal ---- */
 function aiTryLocal(raw){const t=aiNorm(raw);
  if(/^(aide|help|que peux|tu peux faire)/.test(t.trim())){
-  aiSay("Je peux :\n🍽️ Logger un repas : « j'ai mangé 2 bananes et 80 g d'avoine »\n📷 Analyser une photo (Gemini via le serveur Cloudflare)\n📅 Planifier : « demain zone 2, 3 h », « vendredi muscu 1 h », « samedi 4 h zone 2 + sprints »\n🎯 Répondre : « mes cibles du jour », « il me reste combien de glucides ? »\n🔄 Ton programme se synchronise aussi tout seul via Intervals.icu si ta clé est dans le profil (bouton Sync programme sur l'accueil).");
+  aiSay("Je peux :\n🍽️ Logger un repas : « j'ai mangé 2 bananes et 80 g d'avoine »\n📷 Analyser une photo de repas\n📅 Planifier : « je vais rouler 3 h à 10 h en zone 2 », « vendredi muscu 1 h à 17 h »\n🎯 Répondre : « mes cibles du jour », « il me reste combien de glucides ? »\n🔄 Ton programme se synchronise aussi tout seul si ta connexion est faite dans le profil (bouton Sync programme sur l'accueil).");
   return true;}
  if(/cible|objectif|il me reste|combien.*(glucides|proteines|kcal|calories)/.test(t)){
   if(!PLAN)render();const P=PLAN,logs=dayLogs();
@@ -1620,20 +1673,32 @@ function aiTryLocal(raw){const t=aiNorm(raw);
    +`\nLoggé : ${gotK} kcal · C ${Math.round(got.c)} · P ${Math.round(got.p)} · F ${Math.round(got.f)}`
    +`\nReste : ${Math.max(0,P.tgt.kcal-gotK)} kcal · C ${Math.max(0,Math.round(P.tgt.c-got.c))} g · P ${Math.max(0,Math.round(P.tgt.p-got.p))} g · F ${Math.max(0,Math.round(P.tgt.f-got.f))} g`);
   return true;}
- const isPlan=/zone\s*[1-5]|seance|entrainement|sortie|muscu|velo|ride|planifi|ajoute.*(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(t)
+ const isPlan=/zone\s*[1-5]|seance|entrainement|sortie|muscu|velo|ride|roul|planifi|ajoute.*(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(t)
    &&/(demain|aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+\s*h)/.test(t)
    &&!/mange|bu|consomme/.test(t);
  if(isPlan){
   const date=aiParseDate(t)||$('day').value;
-  let hours=null;const hm=t.match(/(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
-  if(hm)hours=parseFloat(hm[1])+(hm[2]?Number(hm[2])/60:0);
-  const mm=t.match(/(\d+)\s*min/);if(!hours&&mm)hours=Number(mm[1])/60;
+  // Heure de départ : « à 10 h », « à 14 h 30 », « de 10 h à 13 h » (durée déduite),
+  // « je roule à 14 h pendant 2 h ». On retire l'heure du texte avant de lire la durée.
+  let start=null,hours=null,tt=t;
+  const pad=n=>String(n).padStart(2,'0');
+  // Plage horaire seulement avec « de X h à Y h » : sinon « rouler 3 h à 10 h »
+  // veut dire durée 3 h, départ 10 h (pas de 3 h à 10 h !).
+  const range=tt.match(/\bde\s+(\d{1,2})\s*h\s*(\d{2})?\s*(?:a|à|-)\s*(\d{1,2})\s*h\s*(\d{2})?/);
+  if(range){
+   const sMin=Number(range[1])*60+Number(range[2]||0),eMin=Number(range[3])*60+Number(range[4]||0);
+   if(eMin>sMin&&eMin-sMin<=720){start=pad(Number(range[1]))+':'+pad(Number(range[2]||0));hours=(eMin-sMin)/60;tt=tt.replace(range[0],' ');}}
+  if(!start){const sm=tt.match(/(?:a|à|vers|depart(?: a)?|pars(?: a)?|commence(?: a)?)\s*(\d{1,2})\s*h\s*(\d{2})?\b/);
+   if(sm&&Number(sm[1])<=23){start=pad(Number(sm[1]))+':'+pad(Number(sm[2]||0));tt=tt.replace(sm[0],' ');}}
+  if(!hours){const hm=tt.match(/(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+   if(hm)hours=parseFloat(hm[1])+(hm[2]?Number(hm[2])/60:0);}
+  const mm=tt.match(/(\d+)\s*min/);if(!hours&&mm)hours=Number(mm[1])/60;
   if(!hours)hours=1;
   const zoneM=t.match(/zone\s*([1-5])/);const zone=zoneM?Number(zoneM[1]):2;
   const sport=/muscu|musculation|force|gym/.test(t)?'strength':/course|running|jog/.test(t)?'run':/natation|swim|piscine/.test(t)?'swim':/ski/.test(t)?'ski':'bike';
   const label=(sport==='strength'?'Musculation':sport==='run'?'Course':sport==='swim'?'Natation':sport==='ski'?'Ski':'Zone '+zone)
    +(/sprint/.test(t)?' + sprints':'')+(/vo2/.test(t)?' + VO2':'' )+(/tempo|seuil/.test(t)?' tempo':'');
-  aiAddSession(date,sport,Math.round(hours*100)/100,zone,label);
+  aiAddSession(date,sport,Math.round(hours*100)/100,zone,label,start);
   return true;}
  if(/mange|bu|consomme|dejeune|dine|soupe|collation|shake|smoothie/.test(t)||aiParseFoods(raw).length){
   const foods=aiParseFoods(raw);
