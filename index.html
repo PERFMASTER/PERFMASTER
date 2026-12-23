@@ -495,43 +495,60 @@ function macroSplit72h(o){
  const kg=Math.max(1,Number(o.weightKg)||70),total=Math.max(0,Number(o.totalKcal)||0),
  protein=Math.max(0,Number(o.proteinG)||0),intra=Math.max(0,Number(o.intraCarbs)||0);
  const y=classifyDay72(o.yesterday),t=classifyDay72(o.today),tm=classifyDay72(o.tomorrow);
- let mode='normal',carbTargetKg=null,fatFloorKg=1.3,carbCapKg=null;
- if(t==='big'&&(y==='big'||tm==='big')){mode='chained';carbTargetKg=11;fatFloorKg=.9;carbCapKg=12;}
- else if(t!=='big'&&tm==='big'){mode='eve-of-big';carbTargetKg=8;fatFloorKg=1.0;carbCapKg=8.5;}
- else if(t==='big'){mode='isolated-big';carbTargetKg=9;fatFloorKg=1.6;carbCapKg=10;}
+ const raceLoad=Math.max(0,Number(o.raceLoadKg)||0);
+ let mode='normal',carbTargetKg=null,fatFloorKg=1.3,carbCapKg=null,carbHardKg=12;
+ if(t==='big'&&(y==='big'||tm==='big')){mode='chained';carbTargetKg=11;fatFloorKg=.9;carbCapKg=12;carbHardKg=14;}
+ else if(raceLoad>0){mode='eve-of-race';carbTargetKg=raceLoad;fatFloorKg=1.0;carbCapKg=raceLoad+.5;carbHardKg=11;}
+ else if(t!=='big'&&tm==='big'){mode='eve-of-big';carbTargetKg=8;fatFloorKg=1.0;carbCapKg=8.5;carbHardKg=9.5;}
+ else if(t==='big'){mode='isolated-big';carbTargetKg=9;fatFloorKg=1.6;carbCapKg=10;carbHardKg=11;}
  else if(t==='light'&&y==='big'){mode='recovery';}
  const base={mode,yesterdayClass:y,todayClass:t,tomorrowClass:tm,carbTargetKg,fatFloorKg};
  if(mode==='normal'||mode==='recovery'||!total){
   const b=balanceEnergyMacros(total,intra,Math.max(0,Number(o.baseCarbs)||0),protein,kg);
-  return Object.assign(base,{carbs:b.carbs,fat:b.fat,feasible:b.feasible,targetKcal:b.targetKcal,fatMin:b.fatMin,fatMax:b.fatMax});
+  return Object.assign(base,{carbs:b.carbs,fat:b.fat,feasible:b.feasible,targetKcal:b.targetKcal,fatMin:b.fatMin,fatMax:b.fatMax,shortfallKcal:0});
  }
  // Récupération d'un déficit de glucides de la veille : dans le total, pas en plus.
  const desiredTotalCarbs=carbTargetKg*kg+Math.max(0,Number(o.recoveryCarbG)||0);
  let fat=Math.max(.8*kg,fatFloorKg*kg);
- // Veille/grosse journée : si la dépense du jour ne permet pas d'atteindre la
- // cible glucides sans écraser les lipides sous le plancher, on AJOUTE le
- // préchargement manquant au total du jour (c'est le principe du carb-loading :
- // on mange plus la veille, ce n'est pas un déficit caché). Plafond +25 %.
+ // Veille/grosse journée/course : si la dépense du jour ne permet pas
+ // d'atteindre la cible glucides sans écraser les lipides sous le plancher,
+ // on AJOUTE le préchargement manquant au total (carb-loading). Plafond +25 %.
  let totalUsed=total;
  const neededKcal=protein*4+desiredTotalCarbs*4+fat*9;
  if(neededKcal>totalUsed)totalUsed=Math.min(neededKcal,total*1.25+200);
  const total0=total;
+ // Plafonds physiologiques (test 23 déc. : sans eux, une journée enchaînée
+ // de 5 h donnait 242 g de lipides et une sortie de 8 h 477 g — impossible
+ // à manger et contraire à la logique glucides prioritaires).
+ // Lipides max 2,0 g/kg; glucides max carbHardKg; le reste éventuel est
+ // affiché comme écart à combler, pas déguisé en lipides.
+ const fatMaxG=2*kg;
  let totalCarbs=(totalUsed-protein*4-fat*9)/4;
- if(carbCapKg&&totalCarbs>carbCapKg*kg){totalCarbs=carbCapKg*kg;fat=Math.max(fat,(totalUsed-protein*4-totalCarbs*4)/9);}
+ if(carbCapKg&&totalCarbs>carbCapKg*kg){
+  totalCarbs=carbCapKg*kg;
+  fat=Math.min(fatMaxG,Math.max(fat,(totalUsed-protein*4-totalCarbs*4)/9));
+  // Les lipides plafonnés libèrent des kcal : les glucides les reprennent
+  // jusqu'à leur plafond dur.
+  totalCarbs=Math.min(carbHardKg*kg,(totalUsed-protein*4-fat*9)/4);
+ }
  if(totalCarbs<desiredTotalCarbs&&fat>.8*kg){
   fat=Math.max(.8*kg,(totalUsed-protein*4-desiredTotalCarbs*4)/9);
   totalCarbs=(totalUsed-protein*4-fat*9)/4;
  }
- totalCarbs=Math.max(intra,totalCarbs);
- fat=Math.max(0,(totalUsed-protein*4-totalCarbs*4)/9);
+ totalCarbs=Math.max(intra,Math.min(carbHardKg*kg,totalCarbs));
+ fat=Math.min(fatMaxG,Math.max(0,(totalUsed-protein*4-totalCarbs*4)/9));
  const carbs=Math.max(0,Math.round(totalCarbs-intra)),fatG=Math.max(0,Math.round(fat));
- return Object.assign(base,{carbs,fat:fatG,preloadKcal:Math.max(0,Math.round(totalUsed-total0)),feasible:totalUsed>=protein*4+intra*4,
-  targetKcal:Math.round(4*(carbs+intra)+4*protein+9*fatG),
-  fatMin:Math.round(fatFloorKg*kg),fatMax:Math.round(2*kg),totalCarbsG:Math.round(totalCarbs)});
+ const targetKcal=Math.round(4*(carbs+intra)+4*protein+9*fatG);
+ return Object.assign(base,{carbs,fat:fatG,preloadKcal:Math.max(0,Math.round(totalUsed-total0)),
+  shortfallKcal:Math.max(0,Math.round(totalUsed-targetKcal)),
+  feasible:totalUsed>=protein*4+intra*4,
+  targetKcal,
+  fatMin:Math.round(fatFloorKg*kg),fatMax:Math.round(fatMaxG),totalCarbsG:Math.round(totalCarbs)});
 }
 const MODE72_LABELS={chained:'🔥 Journées enchaînées (72 h) : glucides prioritaires, lipides au plancher.',
  'eve-of-big':'🍝 Veille de grosse journée (72 h) : glucides montés dès aujourd’hui.',
  'isolated-big':'💪 Grosse journée isolée (72 h) : glucides 8–10 g/kg, lipides pas écrasés.',
+ 'eve-of-race':'🏁 Veille de course : charge glucidique, féculents à chaque repas, peu de fibres.',
  recovery:'🌙 Récupération (72 h) : total maintenu, répartition normale.',
  normal:'Fenêtre 72 h : journée normale.'};
 
@@ -644,7 +661,7 @@ function gen(gd){gd=gd||$('day').value;
  }
  const bon={vo2:.8,tempo:.5,sprint:.5};
  let cKg=(rest?4:4.8+TSS*.012)+sp.reduce((n,s)=>n+bon[s]*.5,0);if(rcx.load)cKg=Math.max(cKg,rcx.load-rate*dur/kg);cKg=Math.min(cKg,10.5);
- const intraC=Math.round(rate*dur),BMR=bmrCalc(kg),NE=dailyBaselineKcal(BMR,PROF.pal,$('wake').value,CFG.bedTime||'22:30',dur>0?[{cfg:{ride:$('ride').value,dur,sport,watts,pace:$('pace')?.value,swimPace:$('swimPace')?.value,skiPace:$('skiPace')?.value,strengthIntensity:$('strengthIntensity')?.value,enduranceIntensity:$('enduranceIntensity')?.value}}]:[]),exerciseKcal=(()=>{if(sport==="bike")return watts>0?(watts*dur*3.6)/(0.23*4.184):kg*7*dur;if(sport==="run"){const m=String($("pace").value||"5:30").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:5.5;return kg*(60/Math.max(2.5,pace))*dur;}const level=$("enduranceIntensity")?.value||"moderate",metMap={easy:6,moderate:8,hard:10};if(sport==="swim"){const m=String($("swimPace")?.value||"2:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:2;const paceFactor=Math.max(.85,Math.min(1.15,2/Math.max(.8,pace)));return kg*(metMap[level]||8)*paceFactor*dur;}if(sport==="ski"){const m=String($("skiPace")?.value||"6:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:6;const paceFactor=Math.max(.8,Math.min(1.25,6/Math.max(2.5,pace)));return kg*({easy:6,moderate:8,hard:11}[level]||8)*paceFactor*dur;}const intensity=$("strengthIntensity")?.value||"moderate";return kg*({light:3.5,moderate:5,hard:6}[intensity]||5)*dur;})(),EE=Math.round(NE+(rest?0:Math.max(0,exerciseKcal-BMR*dur/24))),EEFinal=Math.round((PLANS[gd]&&PLANS[gd].eeOverride>0)?NE+Math.max(0,PLANS[gd].eeOverride-BMR*dur/24):EE),def=mass?-250:MODE==='pertepoids'?300:0;const Pt=Math.round(proteinTargetGkg(Math.max(0,exerciseKcal-BMR*dur/24),kg,!rest)*kg);let offC=Math.round(cKg*kg);const balanced=macroSplit72h({weightKg:kg,totalKcal:EEFinal-def,proteinG:Pt,intraCarbs:intraC,baseCarbs:offC,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,TSS),duration:Math.max(ctx72.todayDuration||0,dur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG});offC=balanced.carbs;const Ft=balanced.fat;ctx72.mode=balanced.mode;ctx72.modeLabel=MODE72_LABELS[balanced.mode]||ctx72.modeLabel;
+ const intraC=Math.round(rate*dur),BMR=bmrCalc(kg),NE=dailyBaselineKcal(BMR,PROF.pal,$('wake').value,CFG.bedTime||'22:30',dur>0?[{cfg:{ride:$('ride').value,dur,sport,watts,pace:$('pace')?.value,swimPace:$('swimPace')?.value,skiPace:$('skiPace')?.value,strengthIntensity:$('strengthIntensity')?.value,enduranceIntensity:$('enduranceIntensity')?.value}}]:[]),exerciseKcal=(()=>{if(sport==="bike")return watts>0?(watts*dur*3.6)/(0.23*4.184):kg*7*dur;if(sport==="run"){const m=String($("pace").value||"5:30").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:5.5;return kg*(60/Math.max(2.5,pace))*dur;}const level=$("enduranceIntensity")?.value||"moderate",metMap={easy:6,moderate:8,hard:10};if(sport==="swim"){const m=String($("swimPace")?.value||"2:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:2;const paceFactor=Math.max(.85,Math.min(1.15,2/Math.max(.8,pace)));return kg*(metMap[level]||8)*paceFactor*dur;}if(sport==="ski"){const m=String($("skiPace")?.value||"6:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:6;const paceFactor=Math.max(.8,Math.min(1.25,6/Math.max(2.5,pace)));return kg*({easy:6,moderate:8,hard:11}[level]||8)*paceFactor*dur;}const intensity=$("strengthIntensity")?.value||"moderate";return kg*({light:3.5,moderate:5,hard:6}[intensity]||5)*dur;})(),EE=Math.round(NE+(rest?0:Math.max(0,exerciseKcal-BMR*dur/24))),EEFinal=Math.round((PLANS[gd]&&PLANS[gd].eeOverride>0)?NE+Math.max(0,PLANS[gd].eeOverride-BMR*dur/24):EE),def=mass?-250:MODE==='pertepoids'?300:0;const Pt=Math.round(proteinTargetGkg(Math.max(0,exerciseKcal-BMR*dur/24),kg,!rest)*kg);let offC=Math.round(cKg*kg);const balanced=macroSplit72h({weightKg:kg,totalKcal:EEFinal-def,proteinG:Pt,intraCarbs:intraC,baseCarbs:offC,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,TSS),duration:Math.max(ctx72.todayDuration||0,dur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG,raceLoadKg:rcx.load});offC=balanced.carbs;ctx72.shortfallKcal=balanced.shortfallKcal||0;const Ft=balanced.fat;ctx72.mode=balanced.mode;ctx72.modeLabel=MODE72_LABELS[balanced.mode]||ctx72.modeLabel;
  // --- horaires ---
  const ev=[];const add=(t,type,label,x)=>ev.push(Object.assign({t:Math.round(t/5)*5,type,label},x));
  let needL=true;
@@ -788,7 +805,7 @@ function save(){
    SESSIONS[dk]=list;
    writes.push(["gb27sessions",JSON.stringify(SESSIONS)]);
   }
-  const c=Object.assign({},CFG,{MODE});
+  const c=Object.assign({},CFG,{MODE});CFG=c; // le mode est global : CFG doit suivre, sinon applyCfg le réécrase
   ["kg","ftp","wake","ride","dur","watts","pace","s1","s2","sport","strengthIntensity","intraCeiling"].forEach(i=>{if($(i))c[i]=$(i).value});
   c.dinnerTime=CFG.dinnerTime||"19:15";c.bedTime=CFG.bedTime||"22:30";
   ["caf","bet","hot","cold","heat"].forEach(i=>{if($(i))c[i]=$(i).checked});
@@ -892,6 +909,18 @@ function scheduleMealReminders(){
    // Préparation entraînement : 1 h avant; si la séance est tôt le matin
    // (départ avant 8 h), les conseils partent la veille à 20 h.
    const nowD=new Date(),nowMin=nowD.getHours()*60+nowD.getMinutes();
+   // Fenêtre de récupération : 15 min après la fin d'une séance >= 1 h,
+   // si aucun repas de récupération n'est encore enregistré.
+   if($('day').value===today&&PLAN&&Array.isArray(PLAN.ev)){
+    const logs2=dayLogs(),recMeal=PLAN.ev.find(e=>e.rec||e.type==='rec'||e.type==='bkrec');
+    sessionList(today).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>=1).forEach(x=>{
+     const end=tm(x.cfg.ride||'09:30')+Number(x.cfg.dur)*60,key='post:'+today+':'+x.id;
+     if(nowMin>=end+15&&nowMin<end+75&&!TRAINING_REMINDERS_SENT.has(key)&&!(recMeal&&mealIsLogged(recMeal.id,logs2))){
+      TRAINING_REMINDERS_SENT.add(key);
+      const kg=Number($('kg')?.value)||62;
+      notifyPerfmaster('🥤 Récupération','Glucides + ≈ '+Math.round(.3*kg)+' g de protéines dans l’heure, eau + sodium. Ne retarde pas le ravitaillement.','post-'+key);
+     }});
+   }
    [today,addD(today,1)].forEach(dayKey=>{
     sessionList(dayKey).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>{
      const c=x.cfg,start=tm(c.ride||'09:30');
@@ -976,7 +1005,8 @@ function applyMultiSessionEnergy(P,dayKey){
  let carbs=Math.round(cKg*kg);
  if(racePlan.load)carbs=Math.max(carbs,Math.round(Math.max(0,racePlan.load-totalIntra/kg)*kg));
  const totalDur=active.reduce((n,c)=>n+(Number(c.dur)||0),0);
- const balanced=macroSplit72h({weightKg:kg,totalKcal:P.EE-def,proteinG:protein,intraCarbs:totalIntra,baseCarbs:carbs,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,totalTSS),duration:Math.max(ctx72.todayDuration||0,totalDur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG});
+ const balanced=macroSplit72h({weightKg:kg,totalKcal:P.EE-def,proteinG:protein,intraCarbs:totalIntra,baseCarbs:carbs,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,totalTSS),duration:Math.max(ctx72.todayDuration||0,totalDur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG,raceLoadKg:racePlan.load});
+ ctx72.shortfallKcal=balanced.shortfallKcal||0;
  ctx72.mode=balanced.mode;ctx72.modeLabel=MODE72_LABELS[balanced.mode]||ctx72.modeLabel;
  carbs=balanced.carbs;P.macroFeasible=balanced.feasible;
  const fat=balanced.fat;
@@ -1135,7 +1165,7 @@ function home(P,nx,isToday,I){
  if(!m)nh=`<div class="card c-p"><div class="big">🎉 Journée terminée</div><div class="ex">Tous les repas sont passés ou enregistrés.</div></div>`;
  else{const df=m.t-now,cd=isToday?(df>0?`⏱ dans ${df>=60?Math.floor(df/60)+" h ":""}${df%60} min`:"⏱ maintenant"):"";
   nh=`<div class="card ${COL[m.type]}" onclick="goMeal('${m.id}')"><div class="ch"><div class="big">${m.label}</div><div class="ck">${fm(m.t)}</div></div><div class="tg"><span style="color:#67e8f9">C ${m.c}g</span><span style="color:#6ee7b7">P ${m.p}g</span><span style="color:#fcd34d">F ${m.f}g</span><span>${m.kcal} kcal</span></div><div class="ex">Proposition : ${m.opts[0]?.title||"Aucune recette compatible avec les préférences"}</div>${cd?`<div class="cd">${cd}</div>`:""}<div class="ex">Touche pour voir les options et enregistrer.</div></div>`}
- $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}${P.nutrition72h?`<div class="ex">${P.nutrition72h.nextDuration>0?`Demain vu par le calcul : ${P.nutrition72h.nextDuration} h d'entraînement.`:`⚠️ Aucune séance vue demain : si tu t'entraînes, planifie-la (bouton Planifier) ou synchronise ton programme pour que les glucides s'ajustent.`}</div>`:''}</div>`}
+ $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Je vais rouler … h à … h en zone …')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}${P.nutrition72h?`<div class="ex">${P.nutrition72h.nextDuration>0?`Demain vu par le calcul : ${P.nutrition72h.nextDuration} h d'entraînement.`:`⚠️ Aucune séance vue demain : si tu t'entraînes, planifie-la (bouton Planifier) ou synchronise ton programme pour que les glucides s'ajustent.`}</div>`:''}${P.nutrition72h&&P.nutrition72h.shortfallKcal>200?`<div class="ex" style="color:#fbbf24">⚠️ Journée énorme : même avec les glucides au plafond, il reste ≈ ${P.nutrition72h.shortfallKcal} kcal d'écart avec la dépense estimée. Priorise les glucides liquides pendant et après, collations denses le soir, et rattrape demain — ne force pas les lipides pour combler.</div>`:''}<div class="ex">💧 Hydratation du jour : ≈ ${Math.round((35*P.kg+Math.max(0,(P.sessions||[]).reduce((a,x)=>a+(Number(x.dur)||0),0))*500)/100)/10} L au total (base 35 ml/kg + ≈ 500 ml/h de séance), à ajuster à ta soif et à tes pertes de sueur.</div>${(!CFG.kg||!CFG.ftp)?`<div class="ex" style="color:#fbbf24">⚠️ Profil incomplet : renseigne ton poids et ton FTP dans l'entraînement/profil, sinon les cibles utilisent des valeurs par défaut.</div>`:''}</div>`}
 function tab(n){
  const allowed=['home','board','train','recup','cal','course'];
  if(!allowed.includes(n))return false;
@@ -1152,7 +1182,7 @@ window.tab=tab;
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const getCfg=()=>{const c={MODE};['wake','ride','dur','watts','pace','skiPace','swimPace','enduranceIntensity','s1','s2','sport','strengthIntensity'].forEach(i=>{if($(i))c[i]=$(i).value});['caf','bet','hot','cold','heat'].forEach(i=>{if($(i))c[i]=$(i).checked});c.hydration=readHydration();const saved=PLANS[$('day').value];if(saved&&saved.eeOverride>0)c.eeOverride=saved.eeOverride;return c};
 const DEF={MODE:'normal',wake:'07:30',ride:'09:30',dur:'0',sport:'bike',strengthIntensity:'moderate',enduranceIntensity:'moderate',skiPace:'6:00',swimPace:'2:00',watts:'205',pace:'5:30',s1:'none',s2:'none',caf:false,bet:false,hot:false,cold:false,heat:false,hydration:null};
-function applyCfg(c){MODE=c.MODE==='affutage'?'pertepoids':(c.MODE||'normal');['wake','ride','dur','watts','pace','skiPace','swimPace','enduranceIntensity','s1','s2','sport','strengthIntensity'].forEach(i=>{if(i==='wake')$('wake').value=CFG.wake||c.wake||'07:30';else if(c[i]!=null&&$(i))$(i).value=c[i]});['caf','bet','hot','cold','heat'].forEach(i=>{if($(i)){$(i).checked=!!c[i];$(i).closest('.cc')?.classList.toggle('on',!!c[i])}});renderHeatPanel(c.hydration);document.querySelectorAll('.mb').forEach(b=>b.classList.toggle('on',b.dataset.m==MODE))}
+function applyCfg(c){const m=CFG.MODE||c.MODE;MODE=m==='affutage'?'pertepoids':(m||'normal');['wake','ride','dur','watts','pace','skiPace','swimPace','enduranceIntensity','s1','s2','sport','strengthIntensity'].forEach(i=>{if(i==='wake')$('wake').value=CFG.wake||c.wake||'07:30';else if(c[i]!=null&&$(i))$(i).value=c[i]});['caf','bet','hot','cold','heat'].forEach(i=>{if($(i)){$(i).checked=!!c[i];$(i).closest('.cc')?.classList.toggle('on',!!c[i])}});renderHeatPanel(c.hydration);document.querySelectorAll('.mb').forEach(b=>b.classList.toggle('on',b.dataset.m==MODE))}
 const loadDay=()=>applyCfg(PLANS[$('day').value]||DEF);
 function planFor(d){const cur=getCfg();applyCfg(PLANS[d]||DEF);const P=applyMultiSessionEnergy(gen(d),d);applyCfg(cur);return P}
 const lvl=P=>!P.dur?['Repos','#6b7280']:(P.dur>=3||(P.hasQ&&P.dur>=1.5))?['Dur','#ef4444']:P.dur>=1.5?['Modéré','#f59e0b']:['Facile','#10b981'];
@@ -1263,11 +1293,18 @@ function pmc(P){const sel=$('day').value,ft=+$('ftp').value||280,T=k=>{const has
  for(let i=-42;i<=7;i++){const d=new Date(s0);d.setDate(s0.getDate()+i);const t=T(iso(d)),c0=c,a0=a;c+=(t-c)/42;a+=(t-a)/7;o.push({i,t,c,a,s:c0-a0})}
  const z=o.find(x=>x.i==0),mx=Math.max(10,...o.map(x=>Math.max(x.c,x.a))),X=i=>10+(i+42)/49*300,Y=v=>120-v/mx*110,ln=(k,col)=>`<polyline fill='none' stroke='${col}' stroke-width='2.5' points='${o.map(x=>X(x.i).toFixed(1)+','+Y(x[k]).toFixed(1)).join(' ')}'/>`;
  const st=z.s>15?'Très frais':z.s>5?'Frais':z.s>-10?'Neutre':z.s>-30?'Charge productive':'Surcharge';
- $('pmc').innerHTML=`<div class='dt'><span>📈 Forme · Fatigue</span><span style='color:var(--cy)'>${st}</span></div><svg viewBox='0 0 320 130' style='width:100%;background:var(--bg);border-radius:14px'>${ln('c','#3b82f6')}${ln('a','#ec4899')}<line x1='${X(0)}' x2='${X(0)}' y1='5' y2='125' stroke='#10b981'/></svg><div class='mg' style='grid-template-columns:1fr 1fr 1fr;margin-top:.6rem'><div class='mp'><div class='mv' style='color:#3b82f6'>${Math.round(z.c)}</div><div class='ml'>CTL forme</div></div><div class='mp'><div class='mv' style='color:#ec4899'>${Math.round(z.a)}</div><div class='ml'>ATL fatigue</div></div><div class='mp'><div class='mv'>${sg(z.s)}</div><div class='ml'>TSB</div></div></div><div class='ex'>Calculé jour par jour depuis les séances planifiées et synchronisées (TSS = durée × IF² × 100).</div>`;
+ $('pmc').innerHTML=`<div class='dt'><span>📈 Forme · Fatigue</span><span style='color:var(--cy)'>${st}</span></div><svg viewBox='0 0 320 130' style='width:100%;background:var(--bg);border-radius:14px'>${ln('c','#3b82f6')}${ln('a','#ec4899')}<line x1='${X(0)}' x2='${X(0)}' y1='5' y2='125' stroke='#10b981'/></svg><div class='mg' style='grid-template-columns:1fr 1fr 1fr;margin-top:.6rem'><div class='mp'><div class='mv' style='color:#3b82f6'>${Math.round(z.c)}</div><div class='ml'>CTL forme</div></div><div class='mp'><div class='mv' style='color:#ec4899'>${Math.round(z.a)}</div><div class='ml'>ATL fatigue</div></div><div class='mp'><div class='mv'>${sg(z.s)}</div><div class='ml'>TSB</div></div></div><div class='ex'>Calculé jour par jour depuis les séances planifiées et synchronisées (TSS = durée × IF² × 100).${o.filter(x=>x.i<=0&&x.t>0).length<21?' ⚠️ Historique court dans l’app : CTL/TSB sont sous-estimés tant que 6 semaines de séances ne sont pas là.':''}</div><div class='ex'>Disponibilité énergétique cible ≈ <b>${Math.round((P.tgt.kcal-(P.EE-P.NE))/(P.kg*(PROF.bf?1-PROF.bf/100:.85)))} kcal/kg de masse maigre</b> (vigilance sous 30, zone confortable 40+; estimation, pas un diagnostic).</div>`;
  const tips=[],ffm=P.kg*(PROF.bf?1-PROF.bf/100:.85),ea=(P.tgt.kcal-(P.EE-P.NE))/ffm,tm1=o.find(x=>x.i==1).t;
+ // Priorité coach : signaux de fatigue et disponibilité énergétique d'abord,
+ // la préparation de demain ensuite (test 23 déc. : HRV effondrée mais le
+ // conseil affiché parlait seulement des glucides de demain).
+ const hrvHist=Object.keys(WELL_BY_DAY||{}).filter(k=>k<$('day').value).sort().slice(-7).map(k=>Number(WELL_BY_DAY[k]?.hrv)).filter(v=>v>0);
+ const hrvRef=hrvHist.length?hrvHist.reduce((a,b)=>a+b,0)/hrvHist.length:0;
+ if(WELL.hrv&&hrvRef&&WELL.hrv<hrvRef*.75)tips.push('⚠️ HRV nettement sous ta référence ('+Math.round(WELL.hrv)+' vs ≈ '+Math.round(hrvRef)+' ms) : si tu te sens fatigué, allège la séance, mange assez et vise une grosse nuit.');
+ if(WELL.sleep&&WELL.sleep<6.5)tips.push('😴 Sommeil court ('+WELL.sleep.toFixed(1)+' h) : pas d’intensité ajoutée aujourd’hui, coucher plus tôt ce soir.');
+ if(ea<30)tips.push(`⚠️ Disponibilité énergétique estimée ≈ ${Math.round(ea)} kcal/kg de masse maigre (repère de vigilance : 30, pas un diagnostic) : mange plus aujourd’hui, surtout autour de la séance.`);
  if(z.s<-30)tips.push('⚠️ Fatigue élevée (TSB '+sg(z.s)+') : sommeil, glucides élevés et séance légère.');else if(z.s>15)tips.push('Tu es très frais : bon moment pour une séance clé.');
- if(tm1>=100)tips.push(`Demain séance dure (TSS ≈ ${Math.round(tm1)}) : vise 8–10 g/kg de glucides sur les 24 h avant.`);
- if(ea<30)tips.push(`⚠️ Disponibilité énergétique estimée ≈ ${Math.round(ea)} kcal/kg de masse maigre (repère de vigilance : 30, pas un diagnostic).`);if(P.macroFeasible===false)tips.push('⚠️ Les objectifs énergétiques et les minima nutritionnels ne peuvent pas être conciliés avec les données actuelles. Vérifiez les paramètres et faites valider le plan par un diététiste du sport.');
+ if(tm1>=100)tips.push(`Demain séance dure (TSS ≈ ${Math.round(tm1)}) : vise 8–10 g/kg de glucides sur les 24 h avant.`);if(P.macroFeasible===false)tips.push('⚠️ Les objectifs énergétiques et les minima nutritionnels ne peuvent pas être conciliés avec les données actuelles. Vérifiez les paramètres et faites valider le plan par un diététiste du sport.');
  if(P.dur>=2.5&&$('hot').checked)tips.push('Chaleur + longue sortie : commence hydraté et suis le sodium prévu.');
  if(WELL.tip)tips.push('😴 '+WELL.tip);if(P.def<0)tips.push(`Prise de masse : surplus visé ≈ +${-P.def} kcal, protéines 2,0 g/kg en 4–5 prises, repas glucides + protéines dans l’heure après la séance.`);if(MODE==='pertepoids')tips.push('Perte de poids : déficit modéré de 300 kcal estimé aujourd’hui. Maintiens les glucides autour des séances et évite de réduire le carburant intra-séance.');if(P.rcx&&P.rcx.load)tips.push(`Veille de course : charge glucidique (≈ ${P.rcx.load} g/kg sur 24 h), féculents à chaque repas sans excès, peu de fibres.`);if(P.rcx&&P.rcx.day)tips.push(`Jour de course (${P.rcx.day.n}) : déjeuner ≈ 3 h avant (≈ 2,5 g/kg), boisson d’attente jusqu’au départ, ${P.rate} g/h en course. Bicarbonate (0,3 g/kg, 2–2,5 h avant) seulement s’il a été testé à l’entraînement.`);if(!tips.length)tips.push('Rien à signaler : suis le plan du jour.');
  $('v-home').querySelector('.dtl')?.insertAdjacentHTML('afterend',`<div style='padding:.2rem 1.4rem .6rem'><button class='btn b' style='margin:0;text-align:left' onclick="tab('recup')">🤖 Coach · ${tips[0]||'Voir les conseils de récupération'} →</button><div class='ex'>HRV ${WELL.hrv?Math.round(WELL.hrv)+' ms':'—'} · FC repos ${WELL.rhr?Math.round(WELL.rhr)+' bpm':'—'} · Sommeil ${WELL.sleep?WELL.sleep.toFixed(1)+' h':'—'}</div></div>`)}
@@ -1589,6 +1626,26 @@ function recup(P){const kg=P.kg,E=P.E,hot=$('hot').checked,W=tm($('wake').value)
  S.push([bt,'😴','Sommeil',`Au lit vers ${fm(bed)} pour 8 h 30 avant ${fm(W)}.`]);
  S.sort((a,b)=>a[0]-b[0]);const d=$('day').value,metricRows=Object.keys(WELL_BY_DAY||{}).sort().slice(-7).reverse().map(k=>{const v=WELL_BY_DAY[k]||{};return `<div class='lg'><span>${new Date(k+'T12:00:00').toLocaleDateString('fr-CA',{weekday:'short',day:'numeric',month:'short'})}</span><b>HRV ${v.hrv?Math.round(v.hrv)+' ms':'—'} · FC ${v.rhr?Math.round(v.rhr)+' bpm':'—'} · Sommeil ${v.sleep?Number(v.sleep).toFixed(1)+' h':'—'}</b></div>`}).join('');
  $('v-recup').innerHTML=`<div class='hm'><div class='dtl'>Étapes de récupération</div><div class='card c-p'><div class='cn'>📊 Métriques par jour · ${d}</div><div class='tg'><span>HRV ${WELL.hrv?Math.round(WELL.hrv)+' ms':'—'}</span><span>FC repos ${WELL.rhr?Math.round(WELL.rhr)+' bpm':'—'}</span><span>Sommeil ${WELL.sleep?Number(WELL.sleep).toFixed(1)+' h':'—'}</span></div><div class='hd'>7 derniers jours synchronisés</div>${metricRows||'<div class="ex">Aucune métrique synchronisée pour le moment.</div>'}</div>${coachAnalysis(P)}`+S.map((s,i)=>`<div class='card c-p st ${REC[d+i]?'ok':''}' data-r='${i}'><div class='ch'><div class='cn'>${s[1]} ${s[2]}</div><div class='ck'>${fm(s[0])}</div></div><div class='ex'>${s[3]}</div></div>`).join('')+`<div class='ex'>Touche une étape pour la cocher.</div></div>`}
+function weeklySummary(mon,Wk){
+ // Résumé semaine pour l'athlète et le coach : volume, charge, glucides
+ // moyens, saut de charge vs semaine précédente et monotonie (Foster).
+ const ftp=Number($('ftp')?.value)||320,kg=Number($('kg')?.value)||62;
+ const dayTss=k=>sessionList(k).reduce((a,x)=>{const c=x.cfg||{},dur=Math.max(0,Number(c.dur)||0);if(!dur)return a;
+  const IF=c.sport==='bike'?(Number(c.watts)>0?Number(c.watts)/ftp:.7):c.sport==='strength'?.55:c.sport==='run'?.75:.7;
+  return a+dur*IF*IF*100;},0);
+ const dayHours=k=>sessionList(k).reduce((a,x)=>a+Math.max(0,Number(x.cfg?.dur)||0),0);
+ const tss=Wk.map(w=>dayTss(w.k)),hours=Wk.reduce((a,w)=>a+dayHours(w.k),0),totTss=tss.reduce((a,b)=>a+b,0);
+ let prevTss=0;for(let i=1;i<=7;i++){const d=new Date(mon);d.setDate(mon.getDate()-i);prevTss+=dayTss(iso(d));}
+ const mean=totTss/7,sd=Math.sqrt(tss.reduce((a,t)=>a+(t-mean)*(t-mean),0)/7);
+ const monotony=sd>0?mean/sd:0;
+ const planned=Wk.filter(w=>w.P),avgCarbs=planned.length?planned.reduce((a,w)=>a+w.P.tgt.c,0)/planned.length/kg:0;
+ const jump=prevTss>50?Math.round((totTss-prevTss)/prevTss*100):null;
+ const warns=[];
+ if(jump!==null&&jump>30)warns.push('⚠️ Charge en hausse de '+jump+' % vs la semaine passée : surveille sommeil/HRV et garde les glucides hauts.');
+ if(monotony>2&&totTss>300)warns.push('⚠️ Semaine très monotone (indice '+monotony.toFixed(1)+') : un vrai jour facile/repos aide à absorber la charge.');
+ if(hours>=20&&avgCarbs<8)warns.push('⚠️ Grosse semaine mais glucides moyens bas ('+avgCarbs.toFixed(1)+' g/kg) : risque de sous-carburant.');
+ return `<div class='card c-p' style='margin-top:.6rem'><div class='cn'>📋 Résumé semaine (coach)</div><div class='tg'><span>${hours.toFixed(1)} h</span><span>TSS ≈ ${Math.round(totTss)}</span><span>Glucides moy. ${avgCarbs.toFixed(1)} g/kg/j</span>${jump!==null?`<span>Charge ${jump>=0?'+':''}${jump} % vs sem. passée</span>`:''}</div>${warns.map(x=>`<div class='ex'>${x}</div>`).join('')||'<div class="ex">Progression cohérente, rien à signaler.</div>'}</div>`;
+}
 function cal(){const sel=$('day').value,y=CM.getFullYear(),mo=CM.getMonth(),off=(new Date(y,mo,1).getDay()+6)%7,nd=new Date(y,mo+1,0).getDate(),td=iso(new Date()),J=['L','M','M','J','V','S','D'];
  let g=J.map(x=>`<div class='dh'>${x}</div>`).join('')+'<div></div>'.repeat(off);
  for(let d=1;d<=nd;d++){const k=iso(new Date(y,mo,d)),hasSessions=sessionList(k).some(x=>x&&x.cfg&&Number(x.cfg.dur)>0),Pday=(PLANS[k]||hasSessions)?planFor(k):null,L=Pday?dayLevel(k,Pday):null;g+=`<div class='cl ${k==sel?'sel':''} ${k==td?'td':''}' data-k='${k}'>${d}${(()=>{const q=raceCtx(k);return q.day?'<small>🏁</small>':q.load?'<small>🍝</small>':''})()}<i style='background:${L?L[1]:'transparent'}'></i></div>`}
@@ -1596,7 +1653,7 @@ function cal(){const sel=$('day').value,y=CM.getFullYear(),mo=CM.getMonth(),off=
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=iso(d),hasSessions=sessionList(k).some(x=>x&&x.cfg&&Number(x.cfg.dur)>0),P=PLANS[k]||hasSessions?planFor(k):null,lk=(LOGS[k]||[]).reduce((a,l)=>a+kcalOf(l),0);Wk.push({d,P,lk,k});if(P){mx=Math.max(mx,P.tgt.c);tot+=P.tgt.kcal;n++}}
  Wk.forEach(w=>{const P=w.P,nm=J[(w.d.getDay()+6)%7]+w.d.getDate(),L=P?dayLevel(w.k,P):null;rows+=P?`<div class='wr'><span>${nm}</span><b style='color:${L[1]}'>${L[0]}</b><div class='pb'><i style='width:${P.tgt.c/mx*100}%;background:var(--cy)'></i></div><small>${P.tgt.c} g · ${P.tgt.kcal} kcal${w.lk?'<br>'+w.lk+' enregistré':''}</small></div>`:`<div class='wr'><span>${nm}</span><b style='color:var(--d)'>—</b><div class='pb'></div><small>non planifié</small></div>`});
  const SP=PLANS[sel]?planFor(sel):null,SS=sessionList(sel),dl=new Date(sel+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
- $('v-cal').innerHTML=`<div class='hm'><div class='cmh'><button data-a='prev'>‹</button>${new Date(y,mo,1).toLocaleDateString('fr-CA',{month:'long',year:'numeric'})}<button data-a='next'>›</button></div><div class='cg'>${g}</div><div class='sec'>${dl}</div><div class='card c-w'><div class='cn'>${SS.length?SS.map(x=>sportLabel(x.cfg.sport)+' · '+(x.cfg.dur||0)+' h').join('<br>'):(SP?(lvl(SP)[0]+(SP.dur?' · '+fm(SP.R)+' · '+SP.dur+' h':'')+' · '+SP.tgt.kcal+' kcal'):'Aucun entraînement planifié')}</div><div class='row'><button class='btn' data-a='rest'>Marquer repos</button></div><div class='ex'>Touche un jour du calendrier pour ajouter ou gérer ses entraînements.</div></div><div class='sec'>Semaine · glucides ajustés selon la charge</div>${rows}<div class='ex'>${n} jour(s) planifié(s) · ${tot} kcal prévus · barre = glucides du jour, en dessous : ce que tu as enregistré.</div></div>`}
+ $('v-cal').innerHTML=`<div class='hm'><div class='cmh'><button data-a='prev'>‹</button>${new Date(y,mo,1).toLocaleDateString('fr-CA',{month:'long',year:'numeric'})}<button data-a='next'>›</button></div><div class='cg'>${g}</div><div class='sec'>${dl}</div><div class='card c-w'><div class='cn'>${SS.length?SS.map(x=>sportLabel(x.cfg.sport)+' · '+(x.cfg.dur||0)+' h').join('<br>'):(SP?(lvl(SP)[0]+(SP.dur?' · '+fm(SP.R)+' · '+SP.dur+' h':'')+' · '+SP.tgt.kcal+' kcal'):'Aucun entraînement planifié')}</div><div class='row'><button class='btn' data-a='rest'>Marquer repos</button></div><div class='ex'>Touche un jour du calendrier pour ajouter ou gérer ses entraînements.</div></div><div class='sec'>Semaine · glucides ajustés selon la charge</div>${rows}<div class='ex'>${n} jour(s) planifié(s) · ${tot} kcal prévus · barre = glucides du jour, en dessous : ce que tu as enregistré.</div>${weeklySummary(mon,Wk)}</div>`}
 $('v-cal').onclick=e=>{const c=e.target.closest('[data-k],[data-a]');if(!c)return;if(c.dataset.k)openDay(c.dataset.k);else{const a=c.dataset.a;if(a=='prev'){CM.setMonth(CM.getMonth()-1);cal()}else if(a=='next'){CM.setMonth(CM.getMonth()+1);cal()}else if(a=='rest')setRest();else tab('train')}};
 $('v-recup').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;const k=$('day').value+c.dataset.r;REC[k]=!REC[k];try{localStorage.setItem('gb27rec',JSON.stringify(REC))}catch(x){}recup(PLAN)};
 // événements
@@ -1714,7 +1771,7 @@ function aiParseFoods(text){const t=' '+aiNorm(text).replace(/'/g,' ')+' ';
   else if(wm&&piece)grams=AI_NUMS[wm[1]]*piece;
   else if(piece)grams=piece;
   else grams=100;
-  const f=F[id];if(!f)continue;
+  const f=F[id];if(!f||!(grams>0))continue;
   found.push({name:f[0]+' · '+Math.round(grams)+' g',grams:Math.round(grams),
    c:Math.round(f[1]*grams/100*10)/10,p:Math.round(f[2]*grams/100*10)/10,f:Math.round(f[3]*grams/100*10)/10});
  }
@@ -1731,8 +1788,10 @@ function aiMealFor(text){const t=aiNorm(text);const ev=(PLAN&&PLAN.ev)||[];
 function aiConfirmFoods(foods,title){
  const tot=foods.reduce((a,x)=>({c:a.c+(+x.c||0),p:a.p+(+x.p||0),f:a.f+(+x.f||0)}),{c:0,p:0,f:0});
  const meal=aiMealFor('');
+ const totK=Math.round(tot.c*4+tot.p*4+tot.f*9);
+ const warn=(totK>2500||foods.some(x=>Number(x.grams)>1000))?'\n⚠️ Quantité énorme — vérifie que c’est bien ça (grammes vs portions) avant de confirmer.':'';
  aiSay(title+' :\n'+foods.map(x=>`• ${x.name} — C ${Math.round(x.c)} · P ${Math.round(x.p)} · F ${Math.round(x.f)}`).join('\n')
-  +`\nTotal : ${Math.round(tot.c*4+tot.p*4+tot.f*9)} kcal → ${meal?meal.label:'repas du jour'}. Je logge ?`);
+  +`\nTotal : ${totK} kcal → ${meal?meal.label:'repas du jour'}. Je logge ?`+warn);
  aiActions([['✅ Oui, logge',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food',x.grams?{qty:x.grams,unit:'g'}:null));
     aiSay('Loggé ✓ Tu peux modifier chaque item en le touchant dans le repas.');}],
   ['Non',()=>aiSay('Ok, rien loggé. Dis-moi les bonnes quantités si tu veux réessayer.')]]);}

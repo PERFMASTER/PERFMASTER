@@ -293,3 +293,62 @@ obtient une clé API, le point d'intégration serait une Pages Function
    Tests jsdom : 43/43 (5 sports, CSS, 7 phrases de dates avec
    confirmation, 72 h veille, soustractions, édition quantité, heat,
    notifications).
+
+## Test complet + améliorations performance (2026-12-23, demande Gabriel)
+
+Testé en jsdom comme un utilisateur réel (85 tests : parcours complet,
+cas limites, calculs, non-régression des correctifs précédents) avec le
+profil de Gabriel (62 kg, FTP 320) et une semaine type + semaine 30 h.
+
+### Bugs trouvés et corrigés
+1. **Lipides explosés les grosses journées** : le plafond glucides 12 g/kg
+   envoyait tout le reste des kcal en lipides (journée enchaînée 4 h :
+   171 g; semaine 30 h : 242 g; sortie 8 h : 477 g — impossible à manger).
+   Plafonds physiologiques dans `macroSplit72h` : lipides max 2,0 g/kg,
+   glucides max 14 g/kg enchaînées / 11 isolée / 9,5 veille. L'écart
+   restant sur les journées énormes est affiché en clair sur l'accueil
+   (glucides liquides + rattrapage demain), pas déguisé en lipides.
+2. **Veille de course sans charge glucidique** : la cible restait ~364 g
+   (5,9 g/kg) parce que le préchargement n'était pas ajouté au total.
+   Nouveau mode `eve-of-race` : J-1 course A longue → 10 g/kg (620 g à
+   62 kg), J-2 → 8 g/kg, préchargement inclus comme la veille de grosse
+   journée.
+3. **Mode (perte de poids/performance/masse) qui ne tenait pas** : le plan
+   du jour écrasait le mode global à chaque navigation, et `save()`
+   n'écrivait pas le mode dans le CFG global. Le mode est maintenant
+   global et persiste d'un jour à l'autre (déficit ~300 kcal vérifié).
+4. **IA quantités absurdes** : « 5000 g de riz » accepté sans un mot,
+   « 0 banane » créait un item à 0 g. Avertissement de confirmation si
+   > 1000 g ou > 2500 kcal, items à quantité nulle ignorés.
+
+### Améliorations performance ajoutées
+- **Coach accueil priorisé** : HRV nettement sous la référence 7 jours,
+  sommeil court et disponibilité énergétique basse passent avant le
+  conseil « demain séance dure » (cas réel du 23 déc. : HRV 35 vs 77).
+- **Disponibilité énergétique toujours affichée** (tableau de bord,
+  kcal/kg de masse maigre, vigilance < 30) + note si l'historique CTL
+  est trop court (< 21 jours de séances, CTL/TSB sous-estimés).
+- **Résumé semaine coach** (calendrier) : heures, TSS, glucides moyens
+  g/kg/j, saut de charge vs semaine précédente (> +30 % = alerte),
+  monotonie Foster (> 2 = alerte), grosse semaine + glucides bas.
+- **Hydratation du jour sur l'accueil** : base 35 ml/kg + ~500 ml/h de
+  séance.
+- **Rappel fenêtre de récupération** : notification 15 min après la fin
+  d'une séance ≥ 1 h si le repas de récupération n'est pas enregistré
+  (glucides + ~0,3 g/kg de protéines dans l'heure).
+- **Profil incomplet averti** sur l'accueil si poids/FTP manquent
+  (avant : valeurs par défaut silencieuses).
+- Déjà présents et vérifiés : glucides intra selon durée/intensité avec
+  plafond entraîné, caféine/betterave timing, HRV/sommeil dans le coach
+  récupération, repas de récupération ciblé, sync Intervals.
+
+### Limites honnêtes / plus tard (priorisé)
+1. Vrai push app fermée (serveur d'envoi + abonnement navigateur).
+2. Abonnement/Stripe + comptes serveur (voir section abonnement).
+3. TrainingDojo direct (Pro/API partenaire); chemin TrainingPeaks →
+   Intervals.icu déjà fonctionnel.
+4. Mode simple/avancé sur l'écran Entraînement (beaucoup de champs).
+5. Historique de conversation IA + quantités ajustables sur la photo
+   avant de logger.
+6. EA calculée sur la cible, pas sur le réel loggé en cours de journée.
+Cache PWA bumpé (`perfmaster-test-complet-v7`).
