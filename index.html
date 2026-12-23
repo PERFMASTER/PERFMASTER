@@ -1053,7 +1053,7 @@ function render(){
   else if(x.caf){h+=`<div class="ti" ${d}><div class="dot" style="background:var(--o)"></div><div class="tlb">${fm(x.t)}</div><div class="card c-p" onclick="openRide()"><div class="cn" style="font-size:.82rem">☕ Caféine · ${Math.round(3*P.kg/10)*10} mg</div></div></div>`}
   else{const e=x.e,dn=mealIsLogged(e.id,lg),nx=nextId==e,o=e.opts[0];
    const act=mealLogTotals(e.id,lg),hasAct=lg.some(l=>l.m==e.id);h+=`<div class="ti ${dn?"done":""} ${nx?"next":""} ${pastT(e.t)&&!nx?"past":""}" ${d}><div class="dot"></div><div class="tlb">${fm(e.t)}${nx?'<span class="nx">PROCHAIN</span>':""}</div><div class="card ${COL[e.type]}" onclick="openMeal('${e.id}')"><div class="ch"><div class="cn">${e.label}${e.bet?'<span class="bdg">🧃 betterave</span>':""}</div><div class="ck">${hasAct?kcalOf(act)+" / ":""}${e.kcal} kcal${hasAct?" consommées / cible":""}</div></div><div class="tg"><span style="color:#67e8f9">C ${hasAct?Math.round(act.c*10)/10+" / ":""}${e.c}g</span><span style="color:#6ee7b7">P ${hasAct?Math.round(act.p*10)/10+" / ":""}${e.p}g</span><span style="color:#fcd34d">F ${hasAct?Math.round(act.f*10)/10+" / ":""}${e.f}g</span></div>${hasAct?`<div class="ex" style="color:var(--g)">Ajouté/enregistré : C ${Math.round(act.c)} g · P ${Math.round(act.p)} g · L ${Math.round(act.f)} g · ${kcalOf(act)} kcal</div>`:''}<div class="ex">Ex. : ${o.items.map(i=>i.n.split(" (")[0].toLowerCase()).slice(0,3).join(" · ")}</div></div></div>`}});
- $("tl").innerHTML=h;$("tip").textContent=TIPS[MODE];{const P0=P,lg0=lg,nx0=isToday?P0.ev.find(e=>e.t>=now-30&&!mealIsLogged(e.id,lg0)):null;home(P0,nx0,isToday,intraInfo(P0));showOtherSessions(dk);racesUI();if(!P0.dur&&!daySessions.length){const c=document.querySelector('#v-home .c-w');if(c)c.outerHTML='<div class="card c-p"><div class="big">😴 Jour de repos</div><div class="ex">Priorité : sommeil, protéines et glucides modérés.</div></div>'}}enRender(P,lg,isPast?'past':isToday?'today':'future',now);dl();pmc(P);recup(P);cal();scheduleMealReminders();
+ $("tl").innerHTML=h;$("tip").textContent=TIPS[MODE];{const P0=P,lg0=lg,nx0=isToday?P0.ev.find(e=>e.t>=now-30&&!mealIsLogged(e.id,lg0)):null;home(P0,nx0,isToday,intraInfo(P0));showOtherSessions(dk);racesUI();if(!P0.dur&&!daySessions.length){const c=document.querySelector('#v-home .c-w');if(c)c.outerHTML='<div class="card c-p"><div class="big">😴 Jour de repos</div><div class="ex">Priorité : sommeil, protéines et glucides modérés.</div></div>'}}enRender(P,lg,isPast?'past':isToday?'today':'future',now);dl();pmc(P);recup(P);cal();scheduleMealReminders();syncPushReminders();
 }
 function openSheet(h){$("sh").innerHTML=h;$("ov").classList.add("on")}
 function closeSheet(){
@@ -1255,7 +1255,7 @@ try{if(!localStorage.getItem('gb27lang'))localStorage.setItem('gb27lang','fr')}c
 let uiTranslationBusy=false;const uiLangObserver=new MutationObserver(()=>{if(uiTranslationBusy)return;uiTranslationBusy=true;try{applyUiTranslations()}finally{uiTranslationBusy=false}});
 function startUiTranslation(){applyUiTranslations();uiLangObserver.observe(document.body,{childList:true,subtree:true,characterData:true})}
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',startUiTranslation);else startUiTranslation();
-function openProf(){const p=PROF;openSheet(`<div class='mh'><div class='mt'>⚙️ Profil</div><button class='x' onclick='closeSheet()'>✕</button></div><div class='f full'><label>Langue / Language</label><select id='uiLang' onchange='setUiLanguage(this.value)'><option value='fr'>Français</option><option value='en'>English</option></select></div><div class='fg'><div class='f'><label>Nom</label><input id='pn' value='${p.name||''}'></div><div class='f'><label>Sexe</label><select id='ps'><option value='m' ${p.sex=='m'?'selected':''}>Homme</option><option value='f' ${p.sex=='f'?'selected':''}>Femme</option></select></div><div class='f'><label>Âge</label><input type='number' id='pa' value='${p.age}'></div><div class='f'><label>Taille (cm)</label><input type='number' id='ph' value='${p.h}'></div><div class='f'><label>Poids (kg)</label><input type='number' id='pk' value='${$('kg').value}'></div><div class='f'><label>FTP (W)</label><input type='number' id='pf' value='${$('ftp').value}'></div><div class='f'><label>% gras (optionnel)</label><input type='number' id='pb' value='${p.bf||''}'></div><div class='f'><label>BMR mesuré (optionnel)</label><input type='number' id='pm' value='${p.bmrm||''}'></div><div class='f full'><label>Glucides habituels au déjeuner (g, optionnel)</label><input type='number' id='pbk' value='${p.bkC||''}'></div><div class='f'><label>Heure habituelle du souper</label><input type='time' id='pDinner' value='${CFG.dinnerTime||'19:15'}'></div><div class='f'><label>Heure habituelle du coucher</label><input type='time' id='pBed' value='${CFG.bedTime||'22:30'}'></div><div class='f full'><label>Activité hors vélo</label><select id='pp'>${[[1.3,'Sédentaire (bureau)'],[1.4,'Modérée'],[1.5,'Très active']].map(o=>`<option value='${o[0]}' ${p.pal==o[0]?'selected':''}>${o[1]} ×${o[0]}</option>`).join('')}</select></div></div><div class='f full' style='margin:.7rem 0'><label class='cc'><input type='checkbox' id='pMealSuggestions' ${CFG.mealSuggestions===false?'':'checked'} style='width:auto'><span>Afficher les suggestions de repas</span></label></div><div class='hd'>🔔 Notifications PERFMASTER</div><div class='sb'>Autorisez les notifications pour recevoir les rappels de séance, de repas et de récupération. Le bouton de test vérifie immédiatement l'affichage sur cet appareil.</div><button class='btn b' onclick='enablePerfmasterNotifications()'>Activer les notifications</button><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='testPerfmasterNotification()'>Envoyer une notification test</button><div class='ex' id='notificationStatus'>État : ${('Notification' in window)?Notification.permission:'non pris en charge par ce navigateur'}</div><div class='f full'><label>Rappel avant les repas</label><select id='pMealRemind'><option value='0' ${CFG.mealReminders===false?'selected':''}>Désactivé</option><option value='10' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===10?'selected':''}>10 min avant</option><option value='15' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===15?'selected':''}>15 min avant</option><option value='30' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===30?'selected':''}>30 min avant</option></select><small class='ex'>Notification aussi quand tes entraînements sont synchronisés, et conseils de préparation 1 h avant chaque séance planifiée (la veille à 20 h si la séance est tôt le matin). L'app doit être ouverte ou récemment en arrière-plan.</small></div><div class='hd'>Connexions aux plateformes</div>
+function openProf(){const p=PROF;openSheet(`<div class='mh'><div class='mt'>⚙️ Profil</div><button class='x' onclick='closeSheet()'>✕</button></div><div class='f full'><label>Langue / Language</label><select id='uiLang' onchange='setUiLanguage(this.value)'><option value='fr'>Français</option><option value='en'>English</option></select></div><div class='fg'><div class='f'><label>Nom</label><input id='pn' value='${p.name||''}'></div><div class='f'><label>Sexe</label><select id='ps'><option value='m' ${p.sex=='m'?'selected':''}>Homme</option><option value='f' ${p.sex=='f'?'selected':''}>Femme</option></select></div><div class='f'><label>Âge</label><input type='number' id='pa' value='${p.age}'></div><div class='f'><label>Taille (cm)</label><input type='number' id='ph' value='${p.h}'></div><div class='f'><label>Poids (kg)</label><input type='number' id='pk' value='${$('kg').value}'></div><div class='f'><label>FTP (W)</label><input type='number' id='pf' value='${$('ftp').value}'></div><div class='f'><label>% gras (optionnel)</label><input type='number' id='pb' value='${p.bf||''}'></div><div class='f'><label>BMR mesuré (optionnel)</label><input type='number' id='pm' value='${p.bmrm||''}'></div><div class='f full'><label>Glucides habituels au déjeuner (g, optionnel)</label><input type='number' id='pbk' value='${p.bkC||''}'></div><div class='f'><label>Heure habituelle du souper</label><input type='time' id='pDinner' value='${CFG.dinnerTime||'19:15'}'></div><div class='f'><label>Heure habituelle du coucher</label><input type='time' id='pBed' value='${CFG.bedTime||'22:30'}'></div><div class='f full'><label>Activité hors vélo</label><select id='pp'>${[[1.3,'Sédentaire (bureau)'],[1.4,'Modérée'],[1.5,'Très active']].map(o=>`<option value='${o[0]}' ${p.pal==o[0]?'selected':''}>${o[1]} ×${o[0]}</option>`).join('')}</select></div></div><div class='f full' style='margin:.7rem 0'><label class='cc'><input type='checkbox' id='pMealSuggestions' ${CFG.mealSuggestions===false?'':'checked'} style='width:auto'><span>Afficher les suggestions de repas</span></label></div><div class='hd'>🔔 Notifications PERFMASTER</div><div class='sb'>Autorisez les notifications pour recevoir les rappels de séance, de repas et de récupération. Le bouton de test vérifie immédiatement l'affichage sur cet appareil.</div><button class='btn b' onclick='enablePerfmasterNotifications()'>Activer les notifications</button><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='testPerfmasterNotification()'>Envoyer une notification test</button><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='disablePerfmasterNotifications()'>Désactiver sur cet appareil</button><div class='ex' id='notificationStatus'>État : ${('Notification' in window)?Notification.permission:'non pris en charge par ce navigateur'}</div><div class='f full'><label>Rappel avant les repas</label><select id='pMealRemind'><option value='0' ${CFG.mealReminders===false?'selected':''}>Désactivé</option><option value='10' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===10?'selected':''}>10 min avant</option><option value='15' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===15?'selected':''}>15 min avant</option><option value='30' ${CFG.mealReminders!==false&&(Number(CFG.mealReminderMin)||15)===30?'selected':''}>30 min avant</option></select><small class='ex'>Notification aussi quand tes entraînements sont synchronisés, et conseils de préparation 1 h avant chaque séance planifiée (la veille à 20 h si la séance est tôt le matin). Une fois activées, les rappels arrivent même app fermée.</small></div><div class='hd'>Connexions aux plateformes</div>
 <div class='sb'>État actuel : cette version peut lire des données via Intervals.icu avec ta clé API. Ce n’est pas encore une connexion OAuth officielle directe à Garmin, Wahoo ou WHOOP. N’entre jamais un mot de passe Garmin/WHOOP ici.</div>
 <div class='ex'>Pour activer des connexions directes par compte, PERFMASTER devra être hébergé avec un serveur sécurisé, des identifiants développeur approuvés et OAuth. Les clés privées ne doivent jamais être stockées dans le HTML ou dans localStorage.</div>
 <div class='ex'><a href='https://developerportal.garmin.com/developer-programs/connect-developer-api' target='_blank' rel='noopener' style='color:var(--cy)'>Garmin Connect Developer</a> · <a href='https://developers.wahooligan.com/cloud' target='_blank' rel='noopener' style='color:var(--cy)'>Wahoo Cloud API</a> · <a href='https://developer.whoop.com/docs/developing/overview/' target='_blank' rel='noopener' style='color:var(--cy)'>WHOOP Developer</a></div>
@@ -1265,20 +1265,93 @@ function openProf(){const p=PROF;openSheet(`<div class='mh'><div class='mt'>⚙�
 <div class='ex'><a href='https://pubmed.ncbi.nlm.nih.gov/36404133/' target='_blank' rel='noopener' style='color:var(--cy)'>Étude : dépense énergétique des cyclistes professionnels validée par eau doublement marquée (2022)</a><br><a href='https://pubmed.ncbi.nlm.nih.gov/41911915/' target='_blank' rel='noopener' style='color:var(--cy)'>Revue UCI : besoins énergétiques et disponibilité énergétique en cyclisme (2026)</a><br><a href='https://pubmed.ncbi.nlm.nih.gov/41911900/' target='_blank' rel='noopener' style='color:var(--cy)'>Revue UCI : nutrition de course sur route (2026)</a></div>
 <div class='sb'>La logique des repas et les cibles nutritionnelles existantes ont été conservées dans cette révision : je ne les ai pas recalibrées sans données individuelles validées.</div>
 <button class='btn' onclick='saveProf()'>Enregistrer</button><div class='hd'>Données & séances</div><button class='btn b' onclick='$("sf").click()'>Importer une séance (.tcx / .gpx)</button><input type='file' id='sf' accept='.tcx,.gpx,.xml' style='display:none' onchange='impSess(this)'><button class='btn b' onclick='expData()'>Exporter mes données</button><button class='btn b' onclick='$("sd").click()'>Importer mes données</button><input type='file' id='sd' accept='.json' style='display:none' onchange='impData(this)'><div class='sb' id='cloudSyncStatus'>Compte synchronisé avec PERFMASTER</div><button class='btn' style='background:var(--cd);color:var(--t);border:1px solid var(--bd)' onclick='logout()'>Se déconnecter (${ME})</button>`);profInfo()}
+/* ===== Vraies notifications Web Push (app fermée) =====
+   L'app s'abonne via PushManager avec la clé publique VAPID servie par
+   /api/push/vapid-public-key, envoie l'abonnement au serveur, puis lui
+   transmet ses rappels calculés (préparation, repas, récupération).
+   Le Worker cron perfmaster-push les envoie à l'heure, app fermée.
+   Sans configuration serveur, on retombe sur les notifications locales. */
+function vapidKeyToBytes(key){const pad='='.repeat((4-key.length%4)%4);const raw=atob((key+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+function pushAuthHeaders(){const t=localStorage.getItem('perfmaster_server_token');return t?{'Content-Type':'application/json','Authorization':'Bearer '+t}:{'Content-Type':'application/json'}}
+async function subscribeWebPush(reg){
+ try{
+  const res=await fetch('/api/push/vapid-public-key');
+  if(!res.ok)return {ok:false,reason:'not_configured'};
+  const {publicKey}=await res.json();
+  if(!publicKey||!reg.pushManager)return {ok:false,reason:'unsupported'};
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidKeyToBytes(publicKey)});
+  const r=await fetch('/api/push/subscribe',{method:'POST',headers:pushAuthHeaders(),body:JSON.stringify(sub.toJSON())});
+  if(!r.ok)return {ok:false,reason:'server_'+r.status};
+  return {ok:true};
+ }catch(e){console.warn('Web Push',e);return {ok:false,reason:'error'}}
+}
+async function disablePerfmasterNotifications(){
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  const sub=reg.pushManager?await reg.pushManager.getSubscription():null;
+  if(sub){await fetch('/api/push/subscribe',{method:'DELETE',headers:pushAuthHeaders(),body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe();}
+  const el=$('notificationStatus');if(el)el.textContent='État : notifications push désactivées sur cet appareil';
+  toast('Notifications push désactivées');
+ }catch(e){console.warn(e);toast('Désactivation impossible')}
+}
+/* Construit les rappels des 7 prochains jours dans le fuseau local. */
+function buildPushReminders(){
+ const out=[],now=Date.now(),today=iso(new Date()),kg=Number($('kg')?.value)||62;
+ const at=(dayKey,min)=>new Date(dayKey+'T00:00:00').getTime()+min*60000;
+ for(let i=0;i<7;i++){
+  const dayKey=addD(today,i);
+  sessionList(dayKey).filter(x=>x&&x.cfg&&Number(x.cfg.dur)>0).forEach(x=>{
+   const c=x.cfg,start=tm(c.ride||'09:30'),early=start<480;
+   const fireDay=early?addD(dayKey,-1):dayKey,fireMin=early?1200:start-60;
+   out.push({dedupeKey:'prep:'+dayKey+':'+x.id+':'+start,sendAt:at(fireDay,fireMin),
+    title:'🎒 Préparation · '+sportLabel(c.sport).replace(/^\S+\s/,'')+' '+(early?'demain à '+fm(start):'à '+fm(start)+' (dans ~1 h)'),
+    body:prepAdvice(c,kg),url:'./',tag:'prep-'+dayKey+'-'+x.id});
+   if(Number(c.dur)>=1){
+    const end=start+Number(c.dur)*60;
+    out.push({dedupeKey:'post:'+dayKey+':'+x.id,sendAt:at(dayKey,end+15),
+     title:'🥤 Récupération',body:'Glucides + ≈ '+Math.round(.3*kg)+' g de protéines dans l’heure, eau + sodium. Ne retarde pas le ravitaillement.',
+     url:'./',tag:'post-'+dayKey+'-'+x.id});
+   }
+  });
+ }
+ // Repas : seulement le jour affiché s'il est aujourd'hui ou demain
+ // (PLAN ne contient que ce jour-là), rappel selon le réglage du profil.
+ const sel=$('day')?.value,lead=Math.max(0,Number(CFG.mealReminderMin)||15);
+ if(CFG.mealReminders!==false&&(sel===today||sel===addD(today,1))&&PLAN&&Array.isArray(PLAN.ev)){
+  const logs=sel===today?dayLogs():[];
+  PLAN.ev.forEach(e=>{
+   if(sel===today&&mealIsLogged(e.id,logs))return;
+   out.push({dedupeKey:'meal:'+sel+':'+e.id,sendAt:at(sel,e.t-lead),
+    title:'🍽️ '+e.label+' à '+fm(e.t),body:'Dans '+lead+' min · C '+e.c+' g · P '+e.p+' g · '+e.kcal+' kcal',
+    url:'./',tag:'meal-'+sel+'-'+e.id});
+  });
+ }
+ return out.filter(r=>r.sendAt>now-5*60000);
+}
+let PUSH_SYNC_TIMER=null;
+function syncPushReminders(){
+ clearTimeout(PUSH_SYNC_TIMER);
+ PUSH_SYNC_TIMER=setTimeout(async()=>{
+  try{
+   if(!('Notification' in window)||Notification.permission!=='granted')return;
+   const reg=await navigator.serviceWorker.ready;
+   if(!reg.pushManager||!(await reg.pushManager.getSubscription()))return;
+   await fetch('/api/push/reminders',{method:'POST',headers:pushAuthHeaders(),body:JSON.stringify({reminders:buildPushReminders()})});
+  }catch(e){console.warn('Sync rappels push',e)}
+ },1500);
+}
 async function enablePerfmasterNotifications(){
  if(!('Notification' in window)||!('serviceWorker' in navigator)){toast('Notifications non prises en charge sur ce navigateur');return false;}
  try{
   const permission=await Notification.requestPermission();
-  if(permission!=='granted'){const el=$('notificationStatus');if(el)el.textContent='État : permission refusée';toast('Autorisez les notifications dans les paramètres du téléphone');return false;}
+  if(permission!=='granted'){const el=$('notificationStatus');if(el)el.textContent='État : permission refusée — autorise PERFMASTER dans les réglages du téléphone';toast('Autorisez les notifications dans les paramètres du téléphone');return false;}
   const reg=await navigator.serviceWorker.register('./service-worker.js');await navigator.serviceWorker.ready;
-  const el=$('notificationStatus');if(el)el.textContent='État : autorisées sur cet appareil';
-  if(PERFMASTER_API_URL){
-   const key=localStorage.getItem('perfmaster_vapid_public_key');
-   if(key&&reg.pushManager){let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
-    const token=localStorage.getItem('perfmaster_server_token');if(token)await fetch(PERFMASTER_API_URL.replace(/\/$/,'')+'/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(sub.toJSON())});
-   }
-  }
-  await reg.showNotification('PERFMASTER activé',{body:'Les notifications sont autorisées sur cet appareil.',icon:'./icon.svg',tag:'perfmaster-enabled'});
+  const push=await subscribeWebPush(reg);
+  const el=$('notificationStatus');
+  if(el)el.textContent=push.ok?'État : notifications activées, même app fermée ✓':'État : autorisées sur cet appareil (rappels quand l’app est ouverte)';
+  if(push.ok)syncPushReminders();
+  await reg.showNotification('PERFMASTER activé',{body:push.ok?'Tu recevras tes rappels même app fermée.':'Les notifications sont autorisées sur cet appareil.',icon:'./icon.svg',tag:'perfmaster-enabled'});
   toast('Notifications activées ✓');scheduleMealReminders();return true;
  }catch(e){console.error('Notifications PERFMASTER',e);toast('Activation impossible : '+(e.message||'vérifiez les autorisations'));return false;}
 }
@@ -1529,6 +1602,12 @@ async function syncIv(silent=false){
   const errors=reqs.map((r,i)=>r.status==='rejected'?labels[i]+': '+(r.reason?.message||String(r.reason)):null).filter(Boolean);
   const A=Array.isArray(Araw)?Araw:[],E=eventsResult.status==='fulfilled'&&Array.isArray(eventsResult.value)?eventsResult.value:[],Wl=wellnessResult.status==='fulfilled'&&Array.isArray(wellnessResult.value)?wellnessResult.value:[];
  const ftp=+$('ftp')?.value||280;let n=0,activityCount=0,eventCount=0,wellCount=0;
+ /* Notification de sync SEULEMENT s'il y a du nouveau jamais vu.
+    Identifiants déjà vus gardés en local; première sync = amorçage
+    silencieux (on enregistre tout, on ne notifie rien). */
+ const seenRaw=localStorage.getItem('perfmaster_sync_seen_ids');
+ const seenIds=new Set(seenRaw?JSON.parse(seenRaw):[]);
+ const firstSyncSeed=!seenRaw;const newSyncItems=[];
  const put=(sec,watts,st,sport,pace,calories,sourceId,isPlanned=false)=>{
   if(!st||!sec)return;const k=String(st).slice(0,10),rawStart=String(st).slice(11,16),start=/^\d{2}:\d{2}$/.test(rawStart)?rawStart:'09:00',h=Number(sec)/3600;if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Number.isFinite(h)||h<=0)return;
   const roundedHours=Math.round(h*20)/20;
@@ -1543,6 +1622,8 @@ async function syncIv(silent=false){
   if(item){item.cfg=cfg;item.source='intervals';item.sourceId=sourceId;item.planned=!!isPlanned}else list.push({id:'iv_'+String(sourceId||k+'_'+start).replace(/[^a-zA-Z0-9_-]/g,'_'),cfg,source:'intervals',sourceId:sourceId||'',planned:!!isPlanned});
   if(!isPlanned&&item){for(let j=list.length-1;j>=0;j--){const z=list[j];if(z!==item&&z&&z.cfg&&z.planned!==false&&normSport(z.cfg.sport)===normSport(cfg.sport)&&Math.abs((Number(z.cfg.dur)||0)-roundedHours)<=0.5&&actualMin!==null&&mins(z.cfg.ride)!==null&&Math.abs(mins(z.cfg.ride)-actualMin)<=120)list.splice(j,1)}}
   SESSIONS[k]=list;if(!PLANS[k]||!Number(PLANS[k].dur))PLANS[k]=Object.assign({},cfg);n++;if(isPlanned)eventCount++;else activityCount++;
+  const sid=String(sourceId||'');
+  if(sid&&!seenIds.has(sid)){seenIds.add(sid);if(!firstSyncSeed)newSyncItems.push({k,start,sport:cfg.sport,dur:roundedHours,isPlanned})}
  };
  A.filter(x=>/ride|bike|cycl|run|running|strength|weight|swim|pool|ski|nordic/i.test(x.type||'')).forEach(x=>{const typ=/run|running/i.test(x.type||'')?'run':/strength|weight/i.test(x.type||'')?'strength':/swim|pool/i.test(x.type||'')?'swim':/ski|nordic/i.test(x.type||'')?'ski':'bike';put(x.moving_time,Math.round(x.icu_average_watts||x.average_watts||0),x.start_date_local,typ,x.average_pace||'',x.calories||x.icu_calories||0,'activity_'+(x.id||x.start_date_local),false)});
  E.filter(x=>/ride|bike|cycl|run|running|strength|weight|swim|pool|ski|nordic/i.test(x.type||'')).forEach(x=>{const typ=/run|running/i.test(x.type||'')?'run':/strength|weight/i.test(x.type||'')?'strength':/swim|pool/i.test(x.type||'')?'swim':/ski|nordic/i.test(x.type||'')?'ski':'bike';const sec=Number(x.moving_time||x.duration||x.workout_doc?.duration||0);if(!sec)return;put(sec,x.icu_intensity?Math.round(ftp*x.icu_intensity/100):0,x.start_date_local||x.start_date,typ,x.average_pace||'',x.calories||0,'event_'+(x.id||x.start_date_local||x.start_date),true)});
@@ -1559,7 +1640,15 @@ async function syncIv(silent=false){
   }
   try{loadDay();render();cal();}catch(uiError){console.error('Rafraîchissement après synchronisation:',uiError);}
   const summary='Intervals.icu : '+activityCount+' activité(s), '+eventCount+' séance(s) planifiée(s), '+wellCount+' jour(s) de récupération importé(s).'+(usedFallback?' ID athlète validé sous la forme '+selectedAthlete+'.':'');
-  if(activityCount||eventCount)notifyPerfmaster('🏋️ Entraînements synchronisés',activityCount+' activité(s) et '+eventCount+' séance(s) planifiée(s) importées.','perfmaster-sync');
+  try{localStorage.setItem('perfmaster_sync_seen_ids',JSON.stringify([...seenIds].slice(-500)))}catch(e){}
+  if(newSyncItems.length){
+   const todayK=iso(new Date()),fmtDur=h=>h%1?String(h).replace('.',',')+' h':h+' h';
+   const describe=x=>{const when=x.k===todayK?"aujourd'hui":x.k===addD(todayK,1)?'demain':x.k;return when+' '+x.start+' · '+fmtDur(x.dur)+' '+sportLabel(x.sport).replace(/^\S+\s/,'').toLowerCase()+(x.isPlanned?' (planifiée)':'')};
+   const plannedNew=newSyncItems.filter(x=>x.isPlanned).length,actNew=newSyncItems.length-plannedNew;
+   const title=newSyncItems.length===1?(plannedNew?'🏋️ 1 nouvelle séance synchronisée':'🏋️ 1 nouvelle activité synchronisée'):'🏋️ '+newSyncItems.length+' nouveautés synchronisées';
+   const body=newSyncItems.length===1?describe(newSyncItems[0]):[plannedNew?plannedNew+' séance(s) planifiée(s)':'',actNew?actNew+' activité(s)':''].filter(Boolean).join(' · ')+' — '+describe(newSyncItems[0]);
+   notifyPerfmaster(title,body,'perfmaster-sync-new');
+  }
   if(errors.length){console.warn('Synchronisation partielle Intervals.icu',errors);setStatus(summary+' Attention : '+errors.join(' | '));if(!silent)toast(summary+' Voir le détail dans Connexions.');}
   else{setStatus(summary);if(!silent)toast(summary);}
   return{activities:activityCount,planned:eventCount,wellness:wellCount,errors};

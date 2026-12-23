@@ -1,0 +1,19 @@
+# PERFMASTER — Worker cron d'envoi Web Push.
+# Base D1 confirmée par inventaire Cloudflare le 2026-12-23.
+# Déploiement : depuis ce dossier, `npx wrangler deploy`.
+# Secrets (jamais dans ce fichier) :
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+#   npx wrangler secret put VAPID_PUBLIC_KEY
+#   npx wrangler secret put VAPID_SUBJECT
+name = "perfmaster-push"
+main = "src/index.js"
+compatibility_date = "2026-11-15"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "PERFMASTER_DB"
+database_name = "perfmaster-db"
+database_id = "bafad4ed-4a39-43db-a4a9-906a6a36fd7d"

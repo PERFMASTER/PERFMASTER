@@ -352,3 +352,106 @@ profil de Gabriel (62 kg, FTP 320) et une semaine type + semaine 30 h.
    avant de logger.
 6. EA calculée sur la cible, pas sur le réel loggé en cours de journée.
 Cache PWA bumpé (`perfmaster-test-complet-v7`).
+
+## Vraies notifications Web Push — préparé le 2026-12-23, PAS encore déployé
+
+Code prêt et testé localement, en attente de l'inventaire Cloudflare
+(projet Pages, base D1 reliée, bindings, secrets présents). Rien n'a été
+publié sur GitHub ni déployé pour cette passe.
+
+### Ce qui est prêt
+- **Front** (`index.html`, cache SW `perfmaster-push-v8`) : le bouton
+  « Activer les notifications » demande la permission, récupère la clé
+  publique via `GET /api/push/vapid-public-key`, s'abonne avec
+  `PushManager.subscribe`, envoie l'abonnement à
+  `POST /api/push/subscribe` (jeton de session existant), puis transmet
+  les rappels calculés des 7 prochains jours à `POST /api/push/reminders`
+  (préparation 1 h avant / veille 20 h si départ avant 8 h, récupération
+  +15 min, repas du jour affiché −15 min selon réglage). Resync à chaque
+  render (débounce 1,5 s). Bouton « Désactiver sur cet appareil »
+  (désabonnement navigateur + suppression serveur). Permission refusée
+  gérée avec message clair. Sans serveur configuré, repli propre sur les
+  notifications locales existantes.
+- **Service worker** : `push` → `showNotification` (titre/corps/icône/
+  tag), `notificationclick` → focus + navigation vers l'URL du payload.
+  (Déjà présent, vérifié.)
+- **Serveur Pages Functions** : `functions/api/push/vapid-public-key.js`,
+  `subscribe.js` (POST/DELETE), `reminders.js` (remplace les rappels
+  futurs non envoyés, déduplication par `dedupe_key`, bornes 14 jours /
+  200 rappels), `test.js` (envoi réel à ses appareils). Auth : même
+  session Bearer que `perfmaster-api`, validée contre `sessions`/`users`.
+  Binding D1 attendu sur le projet Pages : `PERFMASTER_DB`, même base
+  que le backend.
+- **Envoi Web Push** (`functions/_push-lib.js`, copié dans
+  `push-worker/src/push-lib.js`) : VAPID ES256 (RFC 8292) + chiffrement
+  aes128gcm (RFC 8291), Web Crypto seulement, aucune dépendance.
+- **Worker cron** (`push-worker/`) : `*/5 * * * *`, lit les rappels dus
+  dans D1, envoie à chaque appareil abonné, marque `sent_at`, supprime
+  les abonnements 404/410, ignore les rappels de plus de 2 h en retard,
+  ménage à 30 jours. `GET /health` sans secret.
+- **Migration** `backend/migrations/0002_push_notifications.sql` : table
+  `scheduled_notifications` (+ index), ne touche à aucune table
+  existante (`push_subscriptions` déjà en 0001).
+- **Notification de sync Intervals.icu corrigée** : seulement si la sync
+  apporte un identifiant jamais vu (séance planifiée ou activité),
+  regroupée en une seule notification claire (« 1 nouvelle séance
+  synchronisée : demain 10:00 · 3 h vélo (planifiée) »). Identifiants
+  vus en local (`perfmaster_sync_seen_ids`, max 500), première sync =
+  amorçage silencieux. Jamais de notification pour une sync sans
+  nouveauté, jamais répétée à la réouverture. Même règle côté serveur :
+  aucun rappel push de sync n'est créé.
+
+### Tests locaux (tous verts)
+- Chiffrement aes128gcm déchiffré de bout en bout avec les clés d'un
+  abonnement simulé; signature VAPID vérifiée (aud/exp); déduplication
+  et bornes des rappels; Worker cron sur fausse D1 (envoi dû, 410
+  nettoyé, trop vieux ignoré, futur intact).
+- Front : syntaxe des scripts inline; planification (prep −1 h, veille
+  20 h si départ < 8 h, récup +15 min, repas −15 min); sync (zéro sans
+  nouveauté, une seule si nouveau, zéro à la réouverture).
+- Clés VAPID de test jetables générées en mémoire, jamais écrites.
+
+### Étapes exactes pour brancher (après inventaire Cloudflare)
+1. **Générer les clés VAPID** (une seule fois, garder la privée secrète) :
+   `npx web-push generate-vapid-keys` — ou en Node :
+   générer une paire ECDSA P-256, exporter la publique brute (65 octets)
+   et le scalaire privé `d`, tous deux en base64url.
+2. **Secrets sur le projet Pages** (Workers & Pages > perfmaster >
+   Settings > Environment variables, Encrypt, Production) :
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+   (`mailto:` de Gabriel). Même chose sur le Worker `perfmaster-push`
+   (`npx wrangler secret put ...` depuis `push-worker/`).
+3. **Binding D1 sur le projet Pages** : Settings > Functions > D1
+   database bindings > nom `PERFMASTER_DB` → la base existante reliée à
+   PERFMASTER (celle de `perfmaster-api`).
+4. **Migration** : appliquer `0002_push_notifications.sql` sur cette
+   base (dashboard D1 > Console, ou `wrangler d1 execute`).
+5. **Publier le code** sur GitHub (déclenche le déploiement Pages), puis
+   **déployer le Worker** : ajuster `database_name`/`database_id` dans
+   `push-worker/wrangler.toml` selon l'inventaire, `npx wrangler deploy`
+   depuis `push-worker/`, vérifier le Cron Trigger `*/5 * * * *` dans
+   le dashboard et `GET /health` du Worker (`db:true, vapid:true`).
+6. **Test réel** : rouvrir l'app, Profil > Activer les notifications,
+   vérifier `GET /api/push/vapid-public-key` (`configured:true`), puis
+   `POST /api/push/test` connecté → notification reçue app fermée.
+   Planifier une séance dans ~65 min et vérifier le rappel de
+   préparation reçu app fermée.
+
+### Inventaire Cloudflare confirmé (2026-12-23) et adaptation
+- Pages « perfmaster » (perfmaster.pages.dev), GitHub PERFMASTER/PERFMASTER
+  main, déploiements automatiques. Binding D1 production PERFMASTER_DB →
+  perfmaster-db (id bafad4ed-4a39-43db-a4a9-906a6a36fd7d) déjà en place.
+  Secrets Pages présents : GEMINI_API_KEY, USDA_API_KEY.
+- Une table push_subscriptions existe déjà en production avec un schéma
+  non confirmé : le code push utilise donc une table séparée
+  push_subscriptions_v2 (migration 0002, CREATE TABLE IF NOT EXISTS
+  seulement, aucun ALTER, ancienne table intacte).
+- Clés VAPID de production générées le 2026-12-23. Publique :
+  BNfRMG2DCjRfjioENEv4rRxOiUJ93-4PDCtphLLuXbx7__sX31j-cSF9JG5h5MKeKIVnZiRIHCJ4fdrCt9Igjuo
+  La privée n'est ni dans le code ni ici : fichier local protégé hors
+  projet, à saisir dans Cloudflare (Pages + Worker perfmaster-push).
+- push-worker/wrangler.toml : Worker perfmaster-push, cron */5, binding
+  PERFMASTER_DB → perfmaster-db avec le vrai database_id.
+- Migration prête à coller dans la console D1 du dashboard :
+  MIGRATION-D1-A-COLLER.sql (aucun secret dedans). Oui, la console D1
+  (Workers & Pages > D1 > perfmaster-db > Console) accepte ces requêtes.
