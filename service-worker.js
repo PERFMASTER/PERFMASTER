@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'perfmaster-ai-72h-v4';
+const CACHE_NAME = 'perfmaster-heat-energie-v5';
 
 const CORE = [
   './',

@@ -222,3 +222,44 @@ obtient une clé API, le point d'intégration serait une Pages Function
    push (VAPID + backend qui pousse aux heures voulues), pas de
    notification fiable app complètement fermée. Le service worker reçoit
    déjà les push; il reste le serveur d'envoi à brancher.
+
+## Passe du 23 décembre (soir) — soustractions, BMR, heat training, préparation
+
+1. **Soustractions énergie** : la capture de Gabriel (dépense 2377, mangé
+   600, « bilan » −658, direct −314) mélangeait mangé + repas prévus
+   restants sous le nom « bilan fin de journée (mangé − dépensé) », et les
+   repas passés non enregistrés disparaissaient du calcul sans le dire.
+   Maintenant, chiffres définis et affichés tels quels : dépense estimée
+   (base + séances nettes), mangé (enregistré), **reste à manger =
+   dépense − mangé**, et bilan prévisionnel = mangé + repas prévus
+   restants − dépense, avec les trois nombres écrits dans la phrase.
+   Énergie en direct = mangé − dépensé jusqu'à maintenant; la dépense
+   cumulée finit exactement à la dépense estimée (répartition des séances
+   normalisée sur EE − base). Test avec ses chiffres : 599 mangés,
+   2377 dépensés → reste 1778; prévisionnel expliqué nombre par nombre.
+2. **Coefficient BMR/PAL** : l'ancienne règle de Gabriel (« PAL gardé si
+   entraînement < 1 h, enlevé sinon ») faisait chuter la base au BMR seul
+   dès 1 h. Remplacée proprement : base quotidienne = BMR × PAL (vie hors
+   entraînement) moins la part d'activité pendant les heures de séance;
+   dépense totale = base + calories **nettes** des séances (brutes − BMR
+   pendant la séance). Aucune chute, aucun double comptage. Gabriel
+   (BMR 1629, PAL 1,3) : repos 2118 kcal; 0,5 h → base 2108; 1 h → 2097;
+   aujourd'hui 1 h vélo 210 W + 1 h muscu → base 2077 + 960 nettes =
+   **3037**; demain 3 h zone 2 → 2057 + 2153 = **4210**; grosse journée
+   4 h à 220 W → 2036 + 3021 = **5057**.
+3. **Heat training** : option « 🥵 Heat training (suit) » dans les options
+   de séance (implique température chaude), panneau conseils + suivi
+   d'hydratation intégré à la séance (`cfg.heat`, `cfg.hydration`) :
+   bu avant/pendant/après (ml), poids avant/après, température max.
+   Conseils du guide fourni à Gabriel : ~5 ml/kg + sodium avant,
+   400–800 ml/h pendant à la soif, cible ~38,5 °C tenue 45–60 min à
+   basse intensité, suit sur base mince, plafond 39 °C, arrêt si
+   étourdissement/nausée/maux de tête/confusion, remplacer 125–150 %
+   des pertes après (calculé automatiquement depuis les pesées).
+4. **Notifications de préparation** : 1 h avant chaque séance planifiée,
+   conseils adaptés (longue sortie : bidons/glucides; intervalles : repas
+   2–3 h avant + caféine si prévue; heat : hydratation/sodium/suit/
+   thermomètre; muscu : protéines). Séance tôt le matin (départ avant
+   8 h) → conseils la **veille à 20 h**. Même limite honnête que les
+   rappels repas : app ouverte ou récemment en arrière-plan; le vrai
+   push app fermée demande le serveur d'envoi (pas encore branché).
