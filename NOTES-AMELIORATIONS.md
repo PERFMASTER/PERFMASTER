@@ -457,3 +457,5 @@ Functions et le Worker cron lisent la paire depuis D1 pour signer.
 - Migration prête à coller dans la console D1 du dashboard :
   MIGRATION-D1-A-COLLER.sql (aucun secret dedans). Oui, la console D1
   (Workers & Pages > D1 > perfmaster-db > Console) accepte ces requêtes.
+
+- 23 déc. 2026 : le bouton « Envoyer une notification test » envoie maintenant un vrai push serveur via POST /api/push/test (abonnement vérifié avant, résultat affiché : appareils livrés ou erreur). Test local seulement en repli si le serveur répond non configuré.
