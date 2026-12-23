@@ -38,3 +38,14 @@ CREATE INDEX IF NOT EXISTS idx_sched_due
   ON scheduled_notifications(sent_at, send_at);
 CREATE INDEX IF NOT EXISTS idx_sched_user
   ON scheduled_notifications(user_id, send_at);
+
+-- Paire VAPID générée automatiquement par le serveur au premier usage
+-- (une seule ligne, id='vapid'). Aucun secret à saisir dans le
+-- dashboard; la clé privée ne quitte jamais le serveur. Le code crée
+-- aussi cette table au besoin (CREATE TABLE IF NOT EXISTS).
+CREATE TABLE IF NOT EXISTS push_config (
+  id TEXT PRIMARY KEY,
+  public_key TEXT NOT NULL,
+  private_key TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);

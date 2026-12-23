@@ -4,19 +4,21 @@
 // le push à chaque appareil abonné de l'utilisateur, marque envoyé
 // et nettoie les abonnements expirés (404/410).
 //
-// Secrets requis (wrangler secret put / dashboard, jamais dans le code) :
-//   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT
+// Aucun secret à saisir : la paire VAPID est générée automatiquement
+// par le serveur au premier usage et stockée dans D1 (push_config).
+// Si des secrets VAPID_* existent, ils ont priorité (compatibilité).
 // Binding D1 requis : PERFMASTER_DB (même base que perfmaster-api).
 
-import { sendWebPush, pushConfigured } from "./push-lib.js";
+import { sendWebPush, pushConfigured, getVapidKeys } from "./push-lib.js";
 
 const BATCH = 100;
 const LATE_MS = 2 * 3600000; // un rappel de plus de 2 h en retard n'est plus envoyé
 
 export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch) {
   if (!env.PERFMASTER_DB) throw new Error("Binding D1 PERFMASTER_DB absent");
-  if (!pushConfigured(env)) throw new Error("Clés VAPID absentes (secrets du Worker)");
+  if (!pushConfigured(env)) throw new Error("Push non configuré (binding D1 absent)");
   const db = env.PERFMASTER_DB;
+  const runEnv = { ...env, _vapidKeys: await getVapidKeys(env) };
 
   // Rappels trop vieux : marqués envoyés sans envoi, pour ne pas spammer.
   await db.prepare(
@@ -37,7 +39,7 @@ export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch
     for (const row of subs) {
       const sub = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth_secret } };
       try {
-        const r = await sendWebPush(sub, payload, env, fetchFn);
+        const r = await sendWebPush(sub, payload, runEnv, fetchFn);
         if (r.ok) sent++;
         if (r.status === 404 || r.status === 410) {
           await db.prepare("DELETE FROM push_subscriptions_v2 WHERE endpoint = ?")

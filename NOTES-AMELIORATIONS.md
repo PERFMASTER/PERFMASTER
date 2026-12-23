@@ -411,28 +411,30 @@ publié sur GitHub ni déployé pour cette passe.
   nouveauté, une seule si nouveau, zéro à la réouverture).
 - Clés VAPID de test jetables générées en mémoire, jamais écrites.
 
-### Étapes exactes pour brancher (après inventaire Cloudflare)
-1. **Générer les clés VAPID** (une seule fois, garder la privée secrète) :
-   `npx web-push generate-vapid-keys` — ou en Node :
-   générer une paire ECDSA P-256, exporter la publique brute (65 octets)
-   et le scalaire privé `d`, tous deux en base64url.
-2. **Secrets sur le projet Pages** (Workers & Pages > perfmaster >
-   Settings > Environment variables, Encrypt, Production) :
-   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-   (`mailto:` de Gabriel). Même chose sur le Worker `perfmaster-push`
-   (`npx wrangler secret put ...` depuis `push-worker/`).
-3. **Binding D1 sur le projet Pages** : Settings > Functions > D1
-   database bindings > nom `PERFMASTER_DB` → la base existante reliée à
-   PERFMASTER (celle de `perfmaster-api`).
-4. **Migration** : appliquer `0002_push_notifications.sql` sur cette
-   base (dashboard D1 > Console, ou `wrangler d1 execute`).
-5. **Publier le code** sur GitHub (déclenche le déploiement Pages), puis
-   **déployer le Worker** : ajuster `database_name`/`database_id` dans
-   `push-worker/wrangler.toml` selon l'inventaire, `npx wrangler deploy`
-   depuis `push-worker/`, vérifier le Cron Trigger `*/5 * * * *` dans
-   le dashboard et `GET /health` du Worker (`db:true, vapid:true`).
-6. **Test réel** : rouvrir l'app, Profil > Activer les notifications,
-   vérifier `GET /api/push/vapid-public-key` (`configured:true`), puis
+### Étapes exactes pour brancher (simplifiées, aucun secret à saisir)
+Les clés VAPID sont générées automatiquement par le serveur au premier
+usage et stockées dans D1 (table `push_config`, une seule paire,
+génération concurrente protégée par INSERT OR IGNORE + relecture).
+La clé privée ne quitte jamais le serveur : aucune réponse API, aucun
+log, aucun dashboard. Si des secrets `VAPID_*` existent dans
+l'environnement, ils ont priorité (compatibilité), mais aucun n'est
+requis. Le front récupère la clé publique via
+`GET /api/push/vapid-public-key` (lit ou génère dans D1); les Pages
+Functions et le Worker cron lisent la paire depuis D1 pour signer.
+
+1. **Migration D1** : coller `MIGRATION-D1-A-COLLER.sql` dans la console
+   D1 de perfmaster-db (nouvelles tables seulement :
+   `push_subscriptions_v2`, `scheduled_notifications`, `push_config`;
+   aucune table existante touchée). Le code crée aussi `push_config`
+   au besoin.
+2. **Binding D1 sur le projet Pages** : déjà en place
+   (`PERFMASTER_DB` → perfmaster-db, confirmé par inventaire).
+3. **Publier le code** sur GitHub (déclenche le déploiement Pages).
+4. **Créer le Worker `perfmaster-push`** : déployer `push-worker/`
+   (binding `PERFMASTER_DB` → perfmaster-db dans wrangler.toml,
+   Cron Trigger `*/5 * * * *`). Aucun secret à saisir.
+5. **Test** : `GET /api/push/vapid-public-key` → `configured:true`;
+   rouvrir l'app, Profil > Activer les notifications, puis
    `POST /api/push/test` connecté → notification reçue app fermée.
    Planifier une séance dans ~65 min et vérifier le rappel de
    préparation reçu app fermée.
@@ -446,10 +448,10 @@ publié sur GitHub ni déployé pour cette passe.
   non confirmé : le code push utilise donc une table séparée
   push_subscriptions_v2 (migration 0002, CREATE TABLE IF NOT EXISTS
   seulement, aucun ALTER, ancienne table intacte).
-- Clés VAPID de production générées le 2026-12-23. Publique :
-  BNfRMG2DCjRfjioENEv4rRxOiUJ93-4PDCtphLLuXbx7__sX31j-cSF9JG5h5MKeKIVnZiRIHCJ4fdrCt9Igjuo
-  La privée n'est ni dans le code ni ici : fichier local protégé hors
-  projet, à saisir dans Cloudflare (Pages + Worker perfmaster-push).
+- Clés VAPID : génération automatique côté serveur dans D1
+  (`push_config`) au premier usage — aucun secret à saisir dans le
+  dashboard, rien à exposer. La paire générée localement le
+  2026-12-23 a été supprimée et ne servira pas.
 - push-worker/wrangler.toml : Worker perfmaster-push, cron */5, binding
   PERFMASTER_DB → perfmaster-db avec le vrai database_id.
 - Migration prête à coller dans la console D1 du dashboard :

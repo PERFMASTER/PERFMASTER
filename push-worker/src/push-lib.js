@@ -1,10 +1,13 @@
 // PERFMASTER — Web Push (VAPID + chiffrement aes128gcm, RFC 8291/8292)
 // Compatible Cloudflare Workers / Pages Functions : Web Crypto seulement,
-// aucune dépendance Node. Aucun secret dans ce fichier : la clé privée
-// VAPID vient de l'environnement (secret Cloudflare VAPID_PRIVATE_KEY,
-// format base64url du scalaire P-256 de 32 octets), la clé publique de
-// VAPID_PUBLIC_KEY (base64url, point non compressé de 65 octets) et le
-// contact de VAPID_SUBJECT (mailto: ou https:).
+// aucune dépendance Node. Aucun secret dans ce fichier ni à saisir dans
+// le dashboard : la paire VAPID est générée automatiquement par le
+// serveur au premier usage et stockée dans D1 (table push_config),
+// jamais affichée ni renvoyée par une API. Si des secrets VAPID_*
+// existent dans l'environnement, ils ont priorité (compatibilité),
+// mais aucun n'est requis. Formats : publique base64url, point non
+// compressé de 65 octets; privée base64url, scalaire P-256 de 32 octets.
+// Contact : VAPID_SUBJECT optionnel (mailto: ou https:).
 
 export function b64urlEncode(bytes) {
   let s = "";
@@ -33,15 +36,58 @@ async function hkdf(salt, ikm, info, length) {
   return new Uint8Array(bits);
 }
 
-// --- VAPID : JWT ES256 signé avec la clé privée du secret Cloudflare ---
+// --- Paire VAPID : environnement en priorité, sinon D1 auto-générée ---
+export async function generateVapidKeyPair() {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  return { publicKey: b64urlEncode(pubRaw), privateKey: jwk.d };
+}
+
+const PUSH_CONFIG_SQL = `CREATE TABLE IF NOT EXISTS push_config (
+  id TEXT PRIMARY KEY,
+  public_key TEXT NOT NULL,
+  private_key TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+)`;
+
+// Retourne { publicKey, privateKey, source } ou null si ni secrets
+// d'environnement ni base D1. Génération concurrente protégée :
+// INSERT OR IGNORE sur la clé primaire fixe 'vapid', puis relecture —
+// tout le monde repart avec la même paire, une seule fois créée.
+export async function getVapidKeys(env) {
+  if (env && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+    return { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, source: "env" };
+  }
+  const db = env && env.PERFMASTER_DB;
+  if (!db) return null;
+  await db.prepare(PUSH_CONFIG_SQL).run();
+  const read = () => db.prepare(
+    "SELECT public_key, private_key FROM push_config WHERE id = 'vapid'").first();
+  let row = await read();
+  if (!row) {
+    const pair = await generateVapidKeyPair();
+    await db.prepare(
+      "INSERT OR IGNORE INTO push_config (id, public_key, private_key) VALUES ('vapid', ?, ?)")
+      .bind(pair.publicKey, pair.privateKey).run();
+    row = await read();
+  }
+  if (!row) throw new Error("push_config illisible après génération VAPID");
+  return { publicKey: row.public_key, privateKey: row.private_key, source: "d1" };
+}
+
+// --- VAPID : JWT ES256 signé avec la clé privée (env ou D1) ---
 export async function vapidAuthorization(endpoint, env, nowSec = Math.floor(Date.now() / 1000)) {
-  const pub = b64urlDecode(env.VAPID_PUBLIC_KEY);
+  const keys = env && env._vapidKeys ? env._vapidKeys : await getVapidKeys(env);
+  if (!keys) throw new Error("Clés VAPID indisponibles (ni secrets, ni D1)");
+  const pub = b64urlDecode(keys.publicKey);
   if (pub.length !== 65 || pub[0] !== 0x04) throw new Error("VAPID_PUBLIC_KEY invalide");
   const jwk = {
     kty: "EC", crv: "P-256",
     x: b64urlEncode(pub.slice(1, 33)),
     y: b64urlEncode(pub.slice(33, 65)),
-    d: env.VAPID_PRIVATE_KEY,
+    d: keys.privateKey,
   };
   const key = await crypto.subtle.importKey(
     "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
@@ -54,7 +100,7 @@ export async function vapidAuthorization(endpoint, env, nowSec = Math.floor(Date
   const unsigned = header + "." + payload;
   const sig = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
-  return "vapid t=" + unsigned + "." + b64urlEncode(sig) + ", k=" + env.VAPID_PUBLIC_KEY;
+  return "vapid t=" + unsigned + "." + b64urlEncode(sig) + ", k=" + keys.publicKey;
 }
 
 // --- Chiffrement du payload (RFC 8291, aes128gcm) ---
@@ -107,6 +153,8 @@ export async function sendWebPush(subscription, payloadObject, env, fetchFn = fe
   return { status: res.status, ok: res.status >= 200 && res.status < 300 };
 }
 
+// Configuré dès qu'on peut obtenir une paire : secrets d'environnement
+// OU base D1 (génération automatique au premier usage).
 export function pushConfigured(env) {
-  return !!(env && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
+  return !!(env && ((env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) || env.PERFMASTER_DB));
 }

@@ -1,10 +1,8 @@
 # PERFMASTER — Worker cron d'envoi Web Push.
 # Base D1 confirmée par inventaire Cloudflare le 2026-12-23.
 # Déploiement : depuis ce dossier, `npx wrangler deploy`.
-# Secrets (jamais dans ce fichier) :
-#   npx wrangler secret put VAPID_PRIVATE_KEY
-#   npx wrangler secret put VAPID_PUBLIC_KEY
-#   npx wrangler secret put VAPID_SUBJECT
+# Aucun secret à saisir : les clés VAPID sont générées automatiquement
+# par le serveur au premier usage et stockées dans D1 (push_config).
 name = "perfmaster-push"
 main = "src/index.js"
 compatibility_date = "2026-11-15"
