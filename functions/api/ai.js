@@ -1,0 +1,117 @@
+// PERFMASTER — proxy IA Gemini (Cloudflare Pages Function)
+//
+// La clé Gemini vit UNIQUEMENT côté serveur, dans le secret Cloudflare
+// GEMINI_API_KEY (Pages > Settings > Environment variables, chiffrée).
+// Elle n'apparaît jamais dans index.html ni dans le navigateur : une clé
+// « cachée » dans du code client reste visible par n'importe qui qui ouvre
+// les outils de développement, et elle peut alors être volée et utilisée
+// aux frais du propriétaire.
+//
+// Configuration (dashboard Cloudflare) :
+//   Workers & Pages > perfmaster > Settings > Environment variables
+//   > Add variable : GEMINI_API_KEY = <clé>  (Encrypt / Secret)
+//   Optionnel : GEMINI_MODEL = gemini-2.0-flash (défaut ci-dessous)
+// Puis redéployer le projet Pages.
+//
+// Le front appelle POST /api/ai avec { text } ou { image: {mimeType, data} }.
+// Sans secret configuré, on répond 503 { error: "ai_not_configured" } et le
+// front retombe proprement sur son parseur local.
+
+const MAX_TEXT = 2000;
+const MAX_IMAGE_B64 = 6_000_000; // ~4,5 Mo d'image
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+function systemPrompt(today) {
+  return `Tu es l'assistant de PERFMASTER, une app de nutrition et d'entraînement d'endurance.
+Date du jour : ${today}.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, dans UN de ces formats :
+
+1. Logger un repas (texte ou photo) :
+{"action":"log_food","foods":[{"name":"Riz cuit · 200 g","grams":200,"c":56,"p":5,"f":1}]}
+c/p/f = glucides/protéines/lipides en grammes pour la quantité indiquée. Estime les quantités si elles ne sont pas données.
+
+2. Créer une séance planifiée :
+{"action":"plan_session","date":"YYYY-MM-DD","sport":"bike|run|strength|swim|ski","hours":3,"zone":2,"label":"Zone 2"}
+zone = 1 à 5 si mentionnée, sinon 2. Résous les dates relatives (demain, vendredi…) à partir de la date du jour.
+
+3. Modifier un item déjà loggé (retrouve-le par son nom) :
+{"action":"edit_log","name":"banane","c":27,"p":1,"f":0}
+Ne mets que les macros à changer.
+
+4. Supprimer un item loggé :
+{"action":"delete_log","name":"banane"}
+
+5. Réponse simple (question sur les cibles, conseils généraux, incompréhension) :
+{"action":"reply","reply":"..."}
+
+Règles : français, court et concret. N'invente jamais de données médicales. Si le message est ambigu, choisis reply et pose une question courte.`;
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const key = env.GEMINI_API_KEY;
+  if (!key) return json({ error: "ai_not_configured" }, 503);
+
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
+
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || "")
+    ? body.today
+    : new Date().toISOString().slice(0, 10);
+
+  const parts = [{ text: systemPrompt(today) }];
+  if (typeof body.text === "string" && body.text.trim()) {
+    parts.push({ text: "Message de l'athlète : " + body.text.slice(0, MAX_TEXT) });
+  }
+  if (body.image && typeof body.image.data === "string") {
+    if (body.image.data.length > MAX_IMAGE_B64) return json({ error: "image_too_large" }, 413);
+    const mime = /^image\/(jpeg|png|webp|heic|heif)$/.test(body.image.mimeType || "")
+      ? body.image.mimeType : "image/jpeg";
+    parts.push({ text: "Identifie les aliments de cette photo de repas, estime quantités (g) et macros. action=log_food." });
+    parts.push({ inlineData: { mimeType: mime, data: body.image.data } });
+  }
+  if (parts.length === 1) return json({ error: "empty_request" }, 400);
+
+  const model = env.GEMINI_MODEL || "gemini-2.0-flash";
+  let res;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+      }
+    );
+  } catch {
+    return json({ error: "gemini_unreachable" }, 502);
+  }
+  if (!res.ok) return json({ error: "gemini_error", status: res.status }, 502);
+
+  let data;
+  try { data = await res.json(); } catch { return json({ error: "gemini_bad_response" }, 502); }
+  const text = data?.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "";
+  let action;
+  try { action = JSON.parse(text); }
+  catch { return json({ action: "reply", reply: text.slice(0, 500) || "Je n'ai pas compris." }); }
+
+  const allowed = ["log_food", "plan_session", "edit_log", "delete_log", "reply"];
+  if (!action || !allowed.includes(action.action)) {
+    return json({ action: "reply", reply: "Je n'ai pas compris. Essaie « j'ai mangé… » ou « demain zone 2, 3 h »." });
+  }
+  return json(action);
+}
+
+export async function onRequestGet(context) {
+  // Test rapide : GET /api/ai -> { ok:true, configured:true/false }
+  return json({ ok: true, service: "perfmaster-ai", configured: !!context.env.GEMINI_API_KEY });
+}

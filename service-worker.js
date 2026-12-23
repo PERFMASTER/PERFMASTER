@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'perfmaster-server-ready-v2';
+const CACHE_NAME = 'perfmaster-ai-72h-v3';
 
 const CORE = [
   './',

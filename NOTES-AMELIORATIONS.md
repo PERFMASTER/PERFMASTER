@@ -1,0 +1,178 @@
+# PERFMASTER — améliorations du 23 décembre 2026
+
+Demandes de Gabriel (liste « App » + bulle IA) et état réel de chacune.
+
+## Fait et testé dans ce code
+
+### 1. Fenêtre 72 h (nutrition)
+Il existait déjà un début de fenêtre 72 h, mais il **ajoutait** des calories
+et des glucides par-dessus le total. Corrigé selon la spec : l'algorithme
+change seulement la **répartition glucides/lipides**, jamais le total kcal
+ni les protéines.
+- Classification : `big` = TSS ≥ 120 ou durée ≥ 3 h; `light` = TSS < 60 et
+  durée < 1,5 h; sinon `medium`. Fenêtre : hier, aujourd'hui, demain.
+- **Enchaînées** (big + big à côté) : glucides 11 g/kg visés, plafond
+  12 g/kg, lipides au plancher 0,9 g/kg, le reste des kcal en glucides
+  (puis en lipides si le plafond glucides est atteint).
+- **Veille de grosse journée** : glucides montés vers 8 g/kg (plafond 8,5),
+  lipides réduits jusqu'à 0,8 g/kg pour y arriver, dans le même total.
+- **Grosse isolée** : glucides plafonnés à 10 g/kg, lipides ≥ 1,6 g/kg.
+- **Récupération / normale** : calcul existant, total maintenu.
+- Le déficit de glucides de la veille est récupéré **dans** le total du
+  jour, pas en plus.
+- Le mode 72 h s'affiche sur l'accueil sous l'objectif du jour.
+- Tests (62 kg) : veille 23 déc. → 489 g glucides (7,9 g/kg), lipides 50 g,
+  total inchangé; grosse isolée 24 déc. → 620 g (10 g/kg), lipides 120 g;
+  enchaînées type Málaga → 744 g (12 g/kg), total inchangé.
+
+### 2. Bulle IA ✦ (bas à gauche)
+- Panneau de chat : texte, **dictée vocale** (Web Speech API, fr-CA, si le
+  navigateur la supporte), **photo** de repas (aperçu + envoi), boutons
+  rapides.
+- **Parseur local français** (aucune clé requise) :
+  - Logger : « j'ai mangé 2 bananes et 80 g d'avoine » → items + macros,
+    confirmation, loggé dans le repas le plus proche (ou celui nommé :
+    déjeuner/dîner/souper/collation). Aliments connus : la base intégrée
+    (banane, avoine, œufs, riz, pâtes, poulet, saumon, yogourt grec, whey,
+    lait, miel, bagel, pain, quinoa, tofu, avocat, etc.).
+  - Planifier : « demain zone 2, 3 h », « vendredi 1 h zone 1 »,
+    « samedi muscu 1 h », « … + sprints / VO2 / tempo ». La séance est
+    créée dans le calendrier (plusieurs séances/jour supportées), watts
+    estimés depuis le FTP et la zone, nutrition + fenêtre 72 h recalculées,
+    bouton Annuler.
+  - Cibles : « mes cibles du jour », « il me reste combien de glucides ? »
+    → cibles, loggé, reste, mode 72 h.
+- **Gemini via le serveur** : le front appelle `POST /api/ai`
+  (`functions/api/ai.js`, Cloudflare Pages Function). La fonction lit le
+  secret `GEMINI_API_KEY` côté serveur et appelle Gemini (texte + vision).
+  Intentions retournées en JSON structuré : `log_food` (items, quantités,
+  macros), `plan_session` (date, sport, durée, zone), `edit_log`,
+  `delete_log`, `reply`. Le front demande toujours confirmation avant
+  d'écrire. Sans secret configuré : réponse 503 propre et repli sur le
+  parseur local avec message clair.
+
+#### ⚠️ Pourquoi la clé n'est PAS dans l'app
+Une clé « cachée » dans le code du navigateur (index.html, même obfusquée)
+reste visible par n'importe qui : F12 → Sources/Réseau, et la clé est là.
+Elle peut être copiée et utilisée aux frais du propriétaire. La bonne
+façon : secret côté serveur Cloudflare, le navigateur ne voit jamais la clé.
+
+#### Étapes exactes pour activer Gemini
+1. Créer une clé sur Google AI Studio (aistudio.google.com → Get API key).
+2. Cloudflare Dashboard → **Workers & Pages** → projet **perfmaster** →
+   **Settings** → **Environment variables** → **Add variable**.
+3. Nom : `GEMINI_API_KEY`, valeur : la clé, cocher **Encrypt** (Secret).
+   L'ajouter pour **Production** (et Preview si tu testes les previews).
+4. Optionnel : `GEMINI_MODEL` (défaut `gemini-2.0-flash`).
+5. **Redéployer** le projet Pages (les variables ne s'appliquent qu'aux
+   nouveaux déploiements).
+6. Tester : ouvrir `https://perfmaster.pages.dev/api/ai` →
+   `{"ok":true,"configured":true}`, puis envoyer une photo dans la bulle ✦.
+   Note : les Pages Functions exigent un déploiement Git ou Wrangler; le
+   glisser-déposer ZIP du dashboard ne les prend pas en charge (déjà noté
+   pour USDA dans README-CLOUDFLARE-USDA.txt).
+
+### 3. Modifier ce qu'on a consommé
+Les items loggés sont maintenant **cliquables** (✏️) dans chaque repas et
+dans le fuel intra : nom, glucides/protéines/lipides, repas de rattachement,
+suppression, totaux recalculés immédiatement. L'IA peut aussi proposer
+`edit_log` / `delete_log` (avec confirmation).
+
+### 4. Moins complexe
+- Accès rapides sur l'accueil : **Logger un repas**, **Planifier**,
+  **Sync programme** (un tap chacun, au lieu de naviguer dans les écrans).
+- La bulle ✦ remplace plusieurs formulaires par une phrase.
+- Le mode 72 h est expliqué en une ligne sur l'accueil.
+- Reste complexe (à simplifier plus tard, voir priorités) : l'écran
+  Entraînement a beaucoup de champs; le profil mélange réglages, connexions
+  et serveur. Piste : mode « simple » par défaut (sport, durée, zone) et
+  champs avancés repliés.
+
+### 5. Programme qui s'uploade tout seul (sync)
+Déjà en place, vérifié dans le code : **Intervals.icu** se synchronise
+automatiquement (au démarrage, toutes les 5 min, au retour sur l'app) et
+importe activités **et séances planifiées** + récupération, si la clé API
+Intervals.icu est dans le profil. Bouton « Sync programme » ajouté sur
+l'accueil pour forcer une synchro. Donc : si le coach met le programme dans
+TrainingPeaks et que TrainingPeaks → Intervals.icu est lié, le programme
+arrive tout seul dans PERFMASTER. À vérifier côté comptes : le lien
+TrainingPeaks → Intervals.icu dans les réglages Intervals.icu.
+
+## Préparé, mais demande tes comptes (pas simulé)
+
+### 6. Abonnement pour avoir accès à l'app
+Préparé dans le code : champ `CFG.plan` (`free`/`pro`, visible dans les
+réglages de la bulle ✦). **Aucun faux paiement, aucune garde active** :
+bloquer l'app avant que le paiement existe enfermerait les utilisateurs
+dehors. Pour l'activer pour vrai, il faut, dans l'ordre :
+1. Comptes utilisateurs côté serveur actifs (le backend Cloudflare/D1 est
+   préparé dans `backend/`, mais la connexion de la PWA n'y est pas encore
+   reliée — voir README_FR.md). Sans comptes serveur, un abonnement ne
+   peut pas être vérifié.
+2. Un compte **Stripe** (produits/prix, Checkout ou Payment Links).
+3. Une Pages Function `functions/api/stripe-webhook.js` qui reçoit les
+   événements Stripe (signature vérifiée avec le secret webhook) et écrit
+   le statut `pro` dans D1; le front lit le statut depuis le backend,
+   jamais depuis localStorage (modifiable par l'utilisateur).
+4. Décider ce qui est gratuit vs pro (ex. IA photo et fenêtre 72 h en pro,
+   log de base gratuit) — décision produit, pas technique.
+Prompt prêt à donner à une IA de code pour ce morceau :
+> « Dans PERFMASTER (PWA index.html + backend Cloudflare Worker/D1 dans
+> backend/), relie d'abord la connexion de la PWA au backend (register/
+> login/sessions bearer déjà dans backend/src/index.js), avec migration
+> des données locales gb27* vers PUT /api/data après confirmation. Ajoute
+> ensuite Stripe : table subscriptions (user_id, status, current_period_end),
+> fonction functions/api/stripe-checkout.js qui crée une session Checkout,
+> functions/api/stripe-webhook.js qui vérifie la signature et met à jour le
+> statut, et une garde côté front qui lit le statut depuis GET /api/me.
+> Ne mets aucun secret Stripe dans le code client; secrets Cloudflare
+> uniquement. »
+
+### 7. TrainingDojo
+TrainingDojo est un connecteur vers TrainingPeaks; son accès complet
+demande le plan Pro de TrainingDojo et/ou un accès API partenaire — ce
+n'est pas quelque chose que le code de PERFMASTER peut contourner.
+Chemin réaliste et déjà fonctionnel : **TrainingPeaks → Intervals.icu →
+PERFMASTER** (sync auto ci-dessus). Si Gabriel prend TrainingDojo Pro et
+obtient une clé API, le point d'intégration serait une Pages Function
+`functions/api/trainingdojo.js` sur le même modèle que `/api/ai`
+(secret côté serveur, jamais dans le navigateur).
+
+## Autres améliorations repérées (priorisées)
+1. **Sécurité** : la clé Intervals.icu est stockée en localStorage (déjà
+   noté dans les README). La déplacer derrière le backend authentifié
+   quand les comptes serveur seront reliés. Idem pour tout futur secret.
+2. **Comptes serveur + sync multi-appareils** : le backend D1 est prêt,
+   il manque le branchement front (connexion, migration des données
+   locales, sync automatique). C'est le prérequis de l'abonnement.
+3. **Mode simple / avancé** sur l'écran Entraînement et le profil
+   (demande « moins complexe ») : cacher pace/allures/spécificités 2
+   derrière un « Plus d'options ».
+4. **Historique IA** : garder la conversation de la bulle entre les
+   ouvertures (localStorage), et un bouton « répéter mon déjeuner
+   habituel » basé sur les logs récents.
+5. **Photo → confirmation visuelle** : afficher les items détectés avec
+   quantités ajustables par +/- avant de logger (l'édition après log
+   existe déjà).
+6. **Rappels intelligents** : push déjà préparé côté service worker;
+   manque l'émetteur VAPID côté Worker (noté dans README_FR.md).
+7. **Export/partage coach** : résumé hebdomadaire (charge, glucides
+   moyens, mode 72 h) exportable en PDF/texte pour le coach.
+8. **Tests automatisés** : extraire l'algorithme nutrition dans un module
+   testable (les cas 72 h ci-dessus feraient de bons tests de régression).
+9. **Accessibilité** : libellés aria sur les boutons icônes restants,
+   contraste des petits textes gris.
+10. **Hors-ligne** : vérifier que la bulle IA dégrade proprement sans
+    réseau (le parseur local fonctionne déjà hors-ligne).
+
+## Déploiement de cette version
+1. Sauvegarder/exporter les données locales actuelles (Profil → Export).
+2. Déployer le contenu du dossier sur Cloudflare Pages via **Git ou
+   Wrangler** (pas le glisser-déposer ZIP, sinon `functions/api/ai.js` et
+   `nutrition-search.js` ne seront pas pris en charge) :
+   `npx wrangler pages deploy . --project-name perfmaster`
+   depuis la racine du projet (index.html à la racine publiée).
+3. Ajouter le secret `GEMINI_API_KEY` (étapes ci-dessus) et redéployer.
+4. Vérifier `https://perfmaster.pages.dev/api/ai` → `configured:true`,
+   puis fermer/rouvrir l'app installée (cache PWA bumpé :
+   `perfmaster-ai-72h-v3`) et tester la bulle ✦.

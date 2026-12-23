@@ -179,6 +179,32 @@ button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2p
 }
 @media (min-width: 900px) and (max-width: 1150px){.view{padding-left:1.3rem;padding-right:1.3rem}#v-board{padding-left:1.3rem;padding-right:1.3rem}#v-board>.dash{margin-left:-1.3rem;margin-right:-1.3rem;padding-left:1.3rem;padding-right:1.3rem}}
 @media (max-width: 899px){.app{max-width:480px}.view{width:100%}}
+
+/* PERFMASTER IA (bulle) + accès rapides */
+.ai-fab{position:fixed;left:max(18px,calc((100vw - 480px)/2 + 18px));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:35;width:54px;height:54px;border:0;border-radius:50%;background:linear-gradient(135deg,var(--pu),var(--b));color:#fff;font-size:1.35rem;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer}
+.ai-panel{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);bottom:calc(82px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100vw - 20px));max-height:min(72vh,640px);display:none;flex-direction:column;background:#101827;border:1px solid var(--bd);border-radius:20px;box-shadow:0 18px 50px #000c;z-index:60;overflow:hidden;opacity:0;transition:.2s}
+.ai-panel.on{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
+.ai-head{display:flex;justify-content:space-between;align-items:center;padding:.7rem .9rem;border-bottom:1px solid var(--bd);font-weight:800}
+.ai-msgs{flex:1;overflow-y:auto;padding:.8rem;display:flex;flex-direction:column;gap:.5rem;min-height:180px}
+.ai-msg{max-width:88%;padding:.55rem .7rem;border-radius:14px;font-size:.85rem;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.ai-msg.me{align-self:flex-end;background:var(--b);color:#fff;border-bottom-right-radius:4px}
+.ai-msg.bot{align-self:flex-start;background:var(--ch);color:var(--t);border-bottom-left-radius:4px}
+.ai-msg img{max-width:180px;border-radius:10px;display:block;margin-bottom:.35rem}
+.ai-chips{display:flex;gap:.4rem;flex-wrap:wrap;padding:0 .8rem .5rem}
+.ai-chip{border:1px solid var(--bd);background:var(--cd);color:var(--m);border-radius:999px;padding:.32rem .6rem;font-size:.72rem;cursor:pointer}
+.ai-row{display:flex;gap:.4rem;padding:.6rem;border-top:1px solid var(--bd);align-items:flex-end}
+.ai-row textarea{flex:1;resize:none;min-height:42px;max-height:110px;background:var(--bg);color:var(--t);border:1px solid var(--bd);border-radius:12px;padding:.55rem;font-size:.9rem}
+.ai-btn{border:0;border-radius:12px;background:var(--ch);color:var(--t);width:42px;height:42px;font-size:1.05rem;cursor:pointer;flex:0 0 42px}
+.ai-btn.send{background:var(--g);color:#06251a;font-weight:800}
+.ai-btn.rec{background:var(--r);color:#fff}
+.ai-settings{padding:.6rem .8rem;border-top:1px solid var(--bd);display:none;font-size:.78rem;color:var(--m)}
+.ai-settings.on{display:block}
+.ai-settings input,.ai-settings select{width:100%;margin:.3rem 0 .5rem;background:var(--bg);color:var(--t);border:1px solid var(--bd);border-radius:10px;padding:.5rem}
+.quick-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.45rem;margin:.6rem 0}
+.quick-actions button{border:1px solid var(--bd);background:var(--cd);color:var(--t);border-radius:14px;padding:.6rem .3rem;font-size:.74rem;font-weight:700;cursor:pointer}
+.lg-edit{cursor:pointer;text-align:left;background:none;border:0;color:inherit;font:inherit;flex:1;padding:0}
+.mode72{font-size:.74rem;color:var(--cy);margin-top:.35rem}
+@media(min-width:900px){.ai-fab{left:32px;bottom:110px}}
 </style><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0e17">
 </head><body>
@@ -213,6 +239,31 @@ button:focus-visible,.btn:focus-visible,[role="button"]:focus-visible{outline:2p
 <label class="cc" data-k="cold"><input type="checkbox" id="cold"><span>❄️ Température froide</span></label>
 </div><div class="tip" id="tip"></div></div></div></div>
 <nav aria-label="Navigation principale"><button type="button" class="nb" data-t="recup" aria-label="Récupération" onclick="window.tab('recup')"><span class="ic" aria-hidden="true">💤</span><span>Récup</span></button><button type="button" class="nb" data-t="course" aria-label="Courses" onclick="window.tab('course')"><span class="ic" aria-hidden="true">🏁</span><span>Course</span></button><button type="button" class="nb home on" data-t="home" aria-label="Accueil" aria-current="page" onclick="window.tab('home')"><span class="ic" aria-hidden="true">🏠</span><span>Accueil</span></button><button type="button" class="nb" data-t="board" aria-label="Tableau de bord" onclick="window.tab('board')"><span class="ic" aria-hidden="true">📊</span><span>Tableau de bord</span></button><button type="button" class="nb" data-t="cal" aria-label="Calendrier" onclick="window.tab('cal')"><span class="ic" aria-hidden="true">📅</span><span>Calendrier</span></button></nav>
+
+<button type="button" class="ai-fab" id="aiFab" aria-label="Assistant IA PERFMASTER" title="Assistant IA" onclick="aiToggle()">✦</button>
+<div class="ai-panel" id="aiPanel" role="dialog" aria-label="Assistant IA PERFMASTER">
+ <div class="ai-head"><span>✦ Assistant PERFMASTER</span><span><button class="x" onclick="aiSettingsToggle()" aria-label="Réglages IA">⚙️</button> <button class="x" onclick="aiToggle(false)" aria-label="Fermer">✕</button></span></div>
+ <div class="ai-msgs" id="aiMsgs"></div>
+ <div class="ai-chips">
+  <button class="ai-chip" onclick="aiQuick('J\'ai mangé ')">🍽️ J'ai mangé…</button>
+  <button class="ai-chip" onclick="aiQuick('Demain zone 2, 3 h')">📅 Planifier demain</button>
+  <button class="ai-chip" onclick="aiSendText('Mes cibles du jour ?')">🎯 Mes cibles</button>
+  <button class="ai-chip" onclick="aiQuick('Aide')">❓ Aide</button>
+ </div>
+ <div class="ai-settings" id="aiSettings">
+  <div>🔐 IA Gemini : la clé n'est <b>jamais</b> dans l'app. Elle se met côté serveur Cloudflare (Pages → Settings → Environment variables → <code>GEMINI_API_KEY</code>, chiffrée). L'app appelle <code>/api/ai</code>; sans clé configurée, je fonctionne en mode local.</div>
+  <label>Forfait (préparation abonnement)</label>
+  <select id="aiPlan"><option value="free">Gratuit</option><option value="pro">Pro</option></select>
+  <button class="btn" onclick="aiSaveSettings()">Enregistrer les réglages IA</button>
+  <div>Sans clé, l'assistant local comprend déjà : logger un repas, planifier une séance, tes cibles. La photo a besoin de la clé Gemini.</div>
+ </div>
+ <div class="ai-row">
+  <label class="ai-btn" style="display:flex;align-items:center;justify-content:center" title="Photo du repas">📷<input id="aiPhoto" type="file" accept="image/*" capture="environment" style="display:none" onchange="aiPhotoChosen(this)"></label>
+  <button type="button" class="ai-btn" id="aiMic" title="Parler" onclick="aiVoice()">🎤</button>
+  <textarea id="aiInput" rows="1" placeholder="Dis-moi ce que tu as mangé ou ta séance de demain…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend()}"></textarea>
+  <button type="button" class="ai-btn send" title="Envoyer" onclick="aiSend()">➤</button>
+ </div>
+</div>
 <div class="ov" id="ov"><div class="sheet" id="sh"></div></div><div class="toast" id="ts"></div><button type="button" class="meal-add-fab" id="mealAddFab" aria-label="Ajouter un repas" title="Ajouter un repas" onclick="addCustomMealUI()">＋</button>
 <datalist id="fl"></datalist><div class="auth" id="auth"></div>
 <script>
@@ -424,6 +475,54 @@ function distributeMealMacros(meals,targets){
  meals.forEach((e,i)=>{e.f=fAlloc[i];e.kcal=Math.round(e.c*4+e.p*4+e.f*9);});
 }
 
+
+/* ===== Fenêtre 72 h (spec Gabriel, 23 déc. 2026) =====
+   Principe : on change la RÉPARTITION glucides/lipides, jamais le total kcal
+   ni les protéines. Grosses journées enchaînées = glucides hauts, lipides au
+   plancher. Veille de grosse journée = glucides montés. Grosse isolée =
+   glucides 8-10 g/kg, lipides pas écrasés. */
+function classifyDay72(day){
+ if(!day||(!day.duration&&!day.load))return 'unknown';
+ if((Number(day.load)||0)>=120||(Number(day.duration)||0)>=3)return 'big';
+ if((Number(day.load)||0)<60&&(Number(day.duration)||0)<1.5)return 'light';
+ return 'medium';
+}
+function macroSplit72h(o){
+ const kg=Math.max(1,Number(o.weightKg)||70),total=Math.max(0,Number(o.totalKcal)||0),
+ protein=Math.max(0,Number(o.proteinG)||0),intra=Math.max(0,Number(o.intraCarbs)||0);
+ const y=classifyDay72(o.yesterday),t=classifyDay72(o.today),tm=classifyDay72(o.tomorrow);
+ let mode='normal',carbTargetKg=null,fatFloorKg=1.3,carbCapKg=null;
+ if(t==='big'&&(y==='big'||tm==='big')){mode='chained';carbTargetKg=11;fatFloorKg=.9;carbCapKg=12;}
+ else if(t!=='big'&&tm==='big'){mode='eve-of-big';carbTargetKg=8;fatFloorKg=1.0;carbCapKg=8.5;}
+ else if(t==='big'){mode='isolated-big';carbTargetKg=9;fatFloorKg=1.6;carbCapKg=10;}
+ else if(t==='light'&&y==='big'){mode='recovery';}
+ const base={mode,yesterdayClass:y,todayClass:t,tomorrowClass:tm,carbTargetKg,fatFloorKg};
+ if(mode==='normal'||mode==='recovery'||!total){
+  const b=balanceEnergyMacros(total,intra,Math.max(0,Number(o.baseCarbs)||0),protein,kg);
+  return Object.assign(base,{carbs:b.carbs,fat:b.fat,feasible:b.feasible,targetKcal:b.targetKcal,fatMin:b.fatMin,fatMax:b.fatMax});
+ }
+ // Récupération d'un déficit de glucides de la veille : dans le total, pas en plus.
+ const desiredTotalCarbs=carbTargetKg*kg+Math.max(0,Number(o.recoveryCarbG)||0);
+ let fat=Math.max(.8*kg,fatFloorKg*kg);
+ let totalCarbs=(total-protein*4-fat*9)/4;
+ if(carbCapKg&&totalCarbs>carbCapKg*kg){totalCarbs=carbCapKg*kg;fat=Math.max(fat,(total-protein*4-totalCarbs*4)/9);}
+ if(totalCarbs<desiredTotalCarbs&&fat>.8*kg){ // libérer des lipides pour approcher la cible glucides
+  fat=Math.max(.8*kg,(total-protein*4-desiredTotalCarbs*4)/9);
+  totalCarbs=(total-protein*4-fat*9)/4;
+ }
+ totalCarbs=Math.max(intra,totalCarbs);
+ fat=Math.max(0,(total-protein*4-totalCarbs*4)/9);
+ const carbs=Math.max(0,Math.round(totalCarbs-intra)),fatG=Math.max(0,Math.round(fat));
+ return Object.assign(base,{carbs,fat:fatG,feasible:total>=protein*4+intra*4,
+  targetKcal:Math.round(4*(carbs+intra)+4*protein+9*fatG),
+  fatMin:Math.round(fatFloorKg*kg),fatMax:Math.round(2*kg),totalCarbsG:Math.round(totalCarbs)});
+}
+const MODE72_LABELS={chained:'🔥 Journées enchaînées (72 h) : glucides prioritaires, lipides au plancher.',
+ 'eve-of-big':'🍝 Veille de grosse journée (72 h) : glucides montés dès aujourd’hui.',
+ 'isolated-big':'💪 Grosse journée isolée (72 h) : glucides 8–10 g/kg, lipides pas écrasés.',
+ recovery:'🌙 Récupération (72 h) : total maintenu, répartition normale.',
+ normal:'Fenêtre 72 h : journée normale.'};
+
 function nutrition72hContext(dayKey,ftpValue){
  // Fenêtre glissante de 72 h : veille, journée cible et lendemain.
  // La veille tient compte des apports réellement enregistrés; le lendemain
@@ -473,7 +572,7 @@ function nutrition72hContext(dayKey,ftpValue){
   return {load,duration,intra,hasTraining,targetCarbs:baseKg*kg+intra};
  };
  const previousDay=dayKeyAt(anchor-DAY),nextDay=dayKeyAt(anchor+DAY);
- const previous=metricsFor(previousDay,'previous'),next=metricsFor(nextDay,'next');
+ const previous=metricsFor(previousDay,'previous'),next=metricsFor(nextDay,'next'),todayM=metricsFor(dayKey,'today');
  const previousDemand=previous.load>=150||previous.duration>=2.5;
  const nextDemand=next.load>=150||next.duration>=2.5;
  // Ne pas supposer un sous-apport si aucun journal alimentaire n'a été saisi.
@@ -494,7 +593,11 @@ function nutrition72hContext(dayKey,ftpValue){
  // pas provoquer une hausse excessive sur une seule journée.
  const extraCarbG=Math.min(1.5*kg,recoveryCarbG+preloadCarbG);
  const mealCarbBoostKg=extraCarbG/kg,extraEnergyKcal=Math.round(extraCarbG*4);
+ const split72=macroSplit72h({weightKg:kg,totalKcal:0,proteinG:0,intraCarbs:0,baseCarbs:0,yesterday:previous,today:todayM,tomorrow:next,recoveryCarbG});
  return {
+  mode:split72.mode,modeLabel:MODE72_LABELS[split72.mode]||'',
+  yesterdayClass:split72.yesterdayClass,todayClass:split72.todayClass,tomorrowClass:split72.tomorrowClass,
+  todayLoad:Math.round(todayM.load),todayDuration:+todayM.duration.toFixed(2),
   previousLoad:Math.round(previous.load),nextLoad:Math.round(next.load),
   previousDuration:+previous.duration.toFixed(2),nextDuration:+next.duration.toFixed(2),
   previousDemand,nextDemand,previousActualCarbs:previousActual===null?null:Math.round(previousActual),
@@ -519,7 +622,7 @@ function gen(gd){gd=gd||$('day').value;
  }
  const bon={vo2:.8,tempo:.5,sprint:.5};
  let cKg=(rest?4:4.8+TSS*.012)+sp.reduce((n,s)=>n+bon[s]*.5,0);if(rcx.load)cKg=Math.max(cKg,rcx.load-rate*dur/kg);cKg=Math.min(cKg,10.5);
- const intraC=Math.round(rate*dur),BMR=bmrCalc(kg),NE=dailyBaselineKcal(BMR,PROF.pal,$('wake').value,CFG.bedTime||'22:30',dur>0?[{cfg:{ride:$('ride').value,dur,sport,watts,pace:$('pace')?.value,swimPace:$('swimPace')?.value,skiPace:$('skiPace')?.value,strengthIntensity:$('strengthIntensity')?.value,enduranceIntensity:$('enduranceIntensity')?.value}}]:[]),exerciseKcal=(()=>{if(sport==="bike")return watts>0?(watts*dur*3.6)/(0.23*4.184):kg*7*dur;if(sport==="run"){const m=String($("pace").value||"5:30").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:5.5;return kg*(60/Math.max(2.5,pace))*dur;}const level=$("enduranceIntensity")?.value||"moderate",metMap={easy:6,moderate:8,hard:10};if(sport==="swim"){const m=String($("swimPace")?.value||"2:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:2;const paceFactor=Math.max(.85,Math.min(1.15,2/Math.max(.8,pace)));return kg*(metMap[level]||8)*paceFactor*dur;}if(sport==="ski"){const m=String($("skiPace")?.value||"6:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:6;const paceFactor=Math.max(.8,Math.min(1.25,6/Math.max(2.5,pace)));return kg*({easy:6,moderate:8,hard:11}[level]||8)*paceFactor*dur;}const intensity=$("strengthIntensity")?.value||"moderate";return kg*({light:3.5,moderate:5,hard:6}[intensity]||5)*dur;})(),EE=Math.round(NE+(rest?0:Math.max(0,exerciseKcal-BMR*dur/24))),EEFinal=Math.round((PLANS[gd]&&PLANS[gd].eeOverride>0)?NE+Math.max(0,PLANS[gd].eeOverride-BMR*dur/24):EE),def=mass?-250:MODE==='pertepoids'?300:0;const Pt=Math.round(proteinTargetGkg(Math.max(0,exerciseKcal-BMR*dur/24),kg,!rest)*kg);let offC=Math.round(cKg*kg+ctx72.extraCarbG);const balanced=balanceEnergyMacros(EEFinal-def+ctx72.extraEnergyKcal,intraC,offC,Pt,kg);offC=balanced.carbs;const Ft=balanced.fat;
+ const intraC=Math.round(rate*dur),BMR=bmrCalc(kg),NE=dailyBaselineKcal(BMR,PROF.pal,$('wake').value,CFG.bedTime||'22:30',dur>0?[{cfg:{ride:$('ride').value,dur,sport,watts,pace:$('pace')?.value,swimPace:$('swimPace')?.value,skiPace:$('skiPace')?.value,strengthIntensity:$('strengthIntensity')?.value,enduranceIntensity:$('enduranceIntensity')?.value}}]:[]),exerciseKcal=(()=>{if(sport==="bike")return watts>0?(watts*dur*3.6)/(0.23*4.184):kg*7*dur;if(sport==="run"){const m=String($("pace").value||"5:30").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:5.5;return kg*(60/Math.max(2.5,pace))*dur;}const level=$("enduranceIntensity")?.value||"moderate",metMap={easy:6,moderate:8,hard:10};if(sport==="swim"){const m=String($("swimPace")?.value||"2:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:2;const paceFactor=Math.max(.85,Math.min(1.15,2/Math.max(.8,pace)));return kg*(metMap[level]||8)*paceFactor*dur;}if(sport==="ski"){const m=String($("skiPace")?.value||"6:00").match(/^(\d{1,2}):(\d{2})$/),pace=m?(+m[1]*60 + +m[2])/60:6;const paceFactor=Math.max(.8,Math.min(1.25,6/Math.max(2.5,pace)));return kg*({easy:6,moderate:8,hard:11}[level]||8)*paceFactor*dur;}const intensity=$("strengthIntensity")?.value||"moderate";return kg*({light:3.5,moderate:5,hard:6}[intensity]||5)*dur;})(),EE=Math.round(NE+(rest?0:Math.max(0,exerciseKcal-BMR*dur/24))),EEFinal=Math.round((PLANS[gd]&&PLANS[gd].eeOverride>0)?NE+Math.max(0,PLANS[gd].eeOverride-BMR*dur/24):EE),def=mass?-250:MODE==='pertepoids'?300:0;const Pt=Math.round(proteinTargetGkg(Math.max(0,exerciseKcal-BMR*dur/24),kg,!rest)*kg);let offC=Math.round(cKg*kg);const balanced=macroSplit72h({weightKg:kg,totalKcal:EEFinal-def,proteinG:Pt,intraCarbs:intraC,baseCarbs:offC,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,TSS),duration:Math.max(ctx72.todayDuration||0,dur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG});offC=balanced.carbs;const Ft=balanced.fat;ctx72.mode=balanced.mode;ctx72.modeLabel=MODE72_LABELS[balanced.mode]||ctx72.modeLabel;
  // --- horaires ---
  const ev=[];const add=(t,type,label,x)=>ev.push(Object.assign({t:Math.round(t/5)*5,type,label},x));
  let needL=true;
@@ -742,9 +845,11 @@ function applyMultiSessionEnergy(P,dayKey){
  const cKg=Math.min(cKgBase,10.5);
  const anyTraining=active.some(c=>Number(c.dur)>0);const proteinKg=proteinTargetGkg(added,kg,anyTraining);
  const protein=Math.round(proteinKg*kg),def=mass?-250:weightLoss?300:0;
- let carbs=Math.round(cKg*kg+ctx72.extraCarbG);
- if(racePlan.load)carbs=Math.max(carbs,Math.round(Math.max(0,racePlan.load-totalIntra/kg)*kg+ctx72.extraCarbG));
- const balanced=balanceEnergyMacros(P.EE-def+ctx72.extraEnergyKcal,totalIntra,carbs,protein,kg);
+ let carbs=Math.round(cKg*kg);
+ if(racePlan.load)carbs=Math.max(carbs,Math.round(Math.max(0,racePlan.load-totalIntra/kg)*kg));
+ const totalDur=active.reduce((n,c)=>n+(Number(c.dur)||0),0);
+ const balanced=macroSplit72h({weightKg:kg,totalKcal:P.EE-def,proteinG:protein,intraCarbs:totalIntra,baseCarbs:carbs,yesterday:{load:ctx72.previousLoad,duration:ctx72.previousDuration},today:{load:Math.max(ctx72.todayLoad||0,totalTSS),duration:Math.max(ctx72.todayDuration||0,totalDur)},tomorrow:{load:ctx72.nextLoad,duration:ctx72.nextDuration},recoveryCarbG:ctx72.recoveryCarbG});
+ ctx72.mode=balanced.mode;ctx72.modeLabel=MODE72_LABELS[balanced.mode]||ctx72.modeLabel;
  carbs=balanced.carbs;P.macroFeasible=balanced.feasible;
  const fat=balanced.fat;
  // Redistribute from stable meal-type weights while preserving explicit pre-/post-workout targets.
@@ -805,7 +910,28 @@ function deletePlannedMeal(id){
  try{localStorage.setItem("gb27deletedMeals",JSON.stringify(all));}catch(e){toast("Impossible de sauvegarder la suppression");return;}
  LOGS[day]=dayLogs().filter(x=>x.m!==id);save();render();closeSheet();toast("Repas supprimé et objectifs redistribués ✓");
 }
-function logsHtml(m){const l=dayLogs().filter(x=>x.m==m);return l.length?`<div class="hd">Enregistré</div>`+l.map(x=>`<div class="lg"><span>${x.n}<br><small>C ${x.c} · P ${x.p} · F ${x.f} · ${kcalOf(x)} kcal</small></span><button onclick="delLog('${x.id}')">✕</button></div>`).join(""):""}
+const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function logsHtml(m){const l=dayLogs().filter(x=>x.m==m);return l.length?`<div class="hd">Enregistré (touche un item pour le modifier)</div>`+l.map(x=>`<div class="lg"><button type="button" class="lg-edit" onclick="editLogUI('${x.id}')" title="Modifier">${escHtml(x.n)}<br><small>C ${x.c} · P ${x.p} · F ${x.f} · ${kcalOf(x)} kcal · ✏️ modifier</small></button><button onclick="delLog('${x.id}')" aria-label="Supprimer">✕</button></div>`).join(""):""}
+function editLogUI(id){const x=dayLogs().find(v=>String(v.id)===String(id));if(!x){toast('Item introuvable');return}
+ const meals=(PLAN&&PLAN.ev)||[];
+ openSheet(`<div class="mh"><div class="mt">✏️ Modifier l'item</div><button class="x" onclick="closeSheet()">✕</button></div>
+ <div class="f full"><label>Nom</label><input id="elName" value="${escHtml(x.n)}"></div>
+ <div class="fg"><div class="f"><label>Glucides (g)</label><input id="elC" type="number" min="0" step="0.1" value="${x.c}"></div>
+ <div class="f"><label>Protéines (g)</label><input id="elP" type="number" min="0" step="0.1" value="${x.p}"></div>
+ <div class="f"><label>Lipides (g)</label><input id="elF" type="number" min="0" step="0.1" value="${x.f}"></div>
+ <div class="f"><label>Repas</label><select id="elMeal"><option value="ride" ${x.m==='ride'?'selected':''}>Fuel intra</option>${meals.map(e=>`<option value="${e.id}" ${x.m===e.id?'selected':''}>${escHtml(e.label)}</option>`).join('')}</select></div></div>
+ <div class="sb" id="elKcal"></div>
+ <button class="btn b" onclick="saveLogEdit('${x.id}')">💾 Enregistrer</button>
+ <button class="btn" style="background:#7f1d1d" onclick="delLog('${x.id}');closeSheet()">🗑️ Supprimer cet item</button>`);
+ const upd=()=>{const el=$('elKcal');if(el)el.textContent='Total : '+Math.round((+$('elC').value||0)*4+(+$('elP').value||0)*4+(+$('elF').value||0)*9)+' kcal';};
+ ['elC','elP','elF'].forEach(i=>$(i).addEventListener('input',upd));upd();}
+function saveLogEdit(id){const k=$('day').value,logs=dayLogs(),x=logs.find(v=>String(v.id)===String(id));if(!x)return;
+ const before=JSON.stringify(logs);
+ x.n=$('elName').value.trim()||x.n;x.c=Math.max(0,Math.round((+$('elC').value||0)*10)/10);
+ x.p=Math.max(0,Math.round((+$('elP').value||0)*10)/10);x.f=Math.max(0,Math.round((+$('elF').value||0)*10)/10);
+ x.m=$('elMeal').value;
+ try{persistLocal('gb27logs',JSON.stringify(LOGS))}catch(err){LOGS[k]=JSON.parse(before);toast('Modification non enregistrée : données conservées.');return;}
+ closeSheet();render();toast('Item modifié, totaux recalculés ✓');}
 const normFood=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const MEAL_AVOID_OPTIONS=['Arachides','Noix et amandes','Produits laitiers','Gluten / blé','Œufs','Poisson','Fruits de mer','Soja','Porc','Bœuf','Poulet','Dinde','Banane','Avoine','Riz','Pâtes','Miel','Légumineuses'];
 const MEAL_DIETS=['Aucune restriction','Végétarien','Végétalien','Pescétarien','Sans gluten','Sans lactose','Halal','Cétogène'];
@@ -863,7 +989,7 @@ function home(P,nx,isToday,I){
  if(!m)nh=`<div class="card c-p"><div class="big">🎉 Journée terminée</div><div class="ex">Tous les repas sont passés ou enregistrés.</div></div>`;
  else{const df=m.t-now,cd=isToday?(df>0?`⏱ dans ${df>=60?Math.floor(df/60)+" h ":""}${df%60} min`:"⏱ maintenant"):"";
   nh=`<div class="card ${COL[m.type]}" onclick="goMeal('${m.id}')"><div class="ch"><div class="big">${m.label}</div><div class="ck">${fm(m.t)}</div></div><div class="tg"><span style="color:#67e8f9">C ${m.c}g</span><span style="color:#6ee7b7">P ${m.p}g</span><span style="color:#fcd34d">F ${m.f}g</span><span>${m.kcal} kcal</span></div><div class="ex">Proposition : ${m.opts[0]?.title||"Aucune recette compatible avec les préférences"}</div>${cd?`<div class="cd">${cd}</div>`:""}<div class="ex">Touche pour voir les options et enregistrer.</div></div>`}
- $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div></div>`}
+ $("v-home").innerHTML=`<div class="hm"><div class="dtl" style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><button class="x" onclick="openProf()" aria-label="Profil">⚙️</button></div><div class="sec">Entraînement du jour</div><div class="card c-w" onclick="goRide()"><div class="ch"><div class="cn">${P.sport==="bike"?"🚴":P.sport==="run"?"🏃":P.sport==="swim"?"🏊":P.sport==="ski"?"🎿":"💪"} ${sportName} · ${fm(P.R)} – ${fm(P.E)} · ${P.dur.toFixed(2)} h${P.sport==="bike"&&P.watts?" · "+P.watts+" W":""}</div></div>${P.rate>0?`<div class="rate">${P.rate} g/h</div>`:""}<div class="tg"><span>${sp.length?sp.join(" + "):"Endurance Z2"}</span><span>${MODE}</span><span>TSS ≈ ${P.TSS}</span><span>${P.intraC} g glucides</span></div></div>${CFG.mealSuggestions===false?"":`<div class="sec">${isToday?"Prochain repas":"Premier repas du jour"}</div>${nh}`}<div class="quick-actions"><button onclick="aiToggle(true);aiQuick('J\\'ai mangé ')">🍽️ Logger un repas</button><button onclick="aiToggle(true);aiQuick('Demain zone 2, 3 h')">📅 Planifier</button><button onclick="syncIv(false)">🔄 Sync programme</button></div><div class="sec">Objectif du jour</div><div class="tg"><span>${P.tgt.kcal} kcal</span><span style="color:#67e8f9">C ${P.tgt.c}g (${(P.tgt.c/P.kg).toFixed(1)} g/kg)</span><span style="color:#6ee7b7">P ${P.tgt.p}g</span><span style="color:#fcd34d">F ${P.tgt.f}g</span></div>${P.nutrition72h&&P.nutrition72h.modeLabel?`<div class="mode72">${P.nutrition72h.modeLabel}</div>`:''}</div>`}
 function tab(n){
  const allowed=['home','board','train','recup','cal','course'];
  if(!allowed.includes(n))return false;
@@ -1312,6 +1438,211 @@ setDay(0);loadDay();render();updateSportFields();if(sessionStorage.getItem('gb27
 window.addEventListener('error',e=>{console.error('Erreur d’interface PERFMASTER:',e.error||e.message);if(window.__ok&&$('ts'))toast('Une action a rencontré une erreur. Réessayez; vos données locales ne sont pas réinitialisées.');});
 window.addEventListener('unhandledrejection',e=>{console.error('Action PERFMASTER interrompue:',e.reason);if(window.__ok&&$('ts'))toast('Une opération a échoué. L’application reste utilisable.');});
 </script><script>
+/* ===== Assistant IA PERFMASTER =====
+   Local d'abord : parseur français pour logger un repas, planifier une
+   séance et répondre sur les cibles du jour, sans aucune clé.
+   IA externe : le front appelle /api/ai (Cloudflare Pages Function), qui
+   lit le secret GEMINI_API_KEY côté serveur et appelle Gemini (texte +
+   vision). La clé n'est jamais dans le navigateur. Sans secret configuré,
+   repli propre sur le parseur local. Toute action proposée par l'IA
+   demande une confirmation avant d'écrire dans les données.
+   Abonnement : CFG.plan vaut 'free' ou 'pro' (préparation). Aucun paiement
+   n'est simulé; brancher Stripe côté backend avant d'activer une garde. */
+const aiNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/,/g,'.');
+const aiEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let AI_GREETED=false,AI_PENDING=null;
+function aiToggle(force){const p=$('aiPanel');const on=force===undefined?!p.classList.contains('on'):!!force;
+ p.classList.toggle('on',on);
+ if(on){if($('aiPlan'))$('aiPlan').value=CFG.plan||'free';
+  if(!AI_GREETED){AI_GREETED=true;aiSay("Salut ! Dis-moi ce que tu as mangé (« j'ai mangé 2 bananes et 80 g d'avoine »), ta séance (« demain zone 2, 3 h »), envoie une photo de ton repas, ou demande tes cibles du jour.");}
+  setTimeout(()=>$('aiInput')?.focus(),60);}}
+function aiSettingsToggle(){$('aiSettings').classList.toggle('on')}
+function aiSaveSettings(){CFG.plan=$('aiPlan').value;delete CFG.aiKey;
+ try{localStorage.setItem('gb27cfg',JSON.stringify(CFG))}catch(e){}
+ aiSay("Réglages enregistrés. L'IA Gemini passe par le serveur Cloudflare (/api/ai) dès que le secret GEMINI_API_KEY est configuré; sinon je reste en mode local.");}
+function aiSay(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg bot';
+ d.innerHTML=(img?`<img src="${img}" alt="Photo du repas">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;return d;}
+function aiMe(text,img){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-msg me';
+ d.innerHTML=(img?`<img src="${img}" alt="Photo envoyée">`:'')+aiEsc(text);box.appendChild(d);box.scrollTop=box.scrollHeight;}
+function aiActions(buttons){const box=$('aiMsgs');const d=document.createElement('div');d.className='ai-chips';d.style.padding='0';
+ buttons.forEach(([label,fn])=>{const b=document.createElement('button');b.className='ai-chip';b.textContent=label;
+  b.onclick=()=>{d.remove();fn();};d.appendChild(b);});
+ box.appendChild(d);box.scrollTop=box.scrollHeight;}
+function aiQuick(prefix){const i=$('aiInput');i.value=prefix;i.focus();}
+function aiSend(){const i=$('aiInput');const t=i.value.trim();if(!t)return;i.value='';aiSendText(t);}
+async function aiSendText(text){aiMe(text);
+ try{
+  if(aiTryLocal(text))return;
+  const r=await aiGeminiText(text).catch(()=>null);
+  if(r&&aiHandleAiAction(r))return;
+  if(r&&r.reply){aiSay(r.reply);return;}
+  aiSay("Je n'ai pas compris en mode local, et l'IA serveur n'a pas répondu (secret GEMINI_API_KEY peut-être pas encore configuré sur Cloudflare). Essaie : « j'ai mangé 2 bananes et 80 g d'avoine », « demain zone 2, 3 h » ou « mes cibles du jour ».");
+ }catch(err){console.error(err);aiSay("Oups, quelque chose a échoué. Tes données n'ont pas été modifiées.");}}
+/* ---- Voix ---- */
+function aiVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){aiSay("La dictée vocale n'est pas disponible dans ce navigateur. Sur Android/Chrome elle devrait fonctionner; sinon écris-moi.");return;}
+ const rec=new SR();rec.lang='fr-CA';rec.interimResults=false;const btn=$('aiMic');btn.classList.add('rec');btn.textContent='⏺';
+ rec.onresult=e=>{const t=e.results[0][0].transcript;$('aiInput').value=t;aiSend();};
+ rec.onerror=()=>aiSay("Je n'ai pas pu entendre. Vérifie la permission du micro et réessaie.");
+ rec.onend=()=>{btn.classList.remove('rec');btn.textContent='🎤';};
+ try{rec.start();aiSay('Je t’écoute… parle maintenant.');}catch(e){btn.classList.remove('rec');btn.textContent='🎤';}}
+/* ---- Photo ---- */
+function aiPhotoChosen(input){const file=input.files&&input.files[0];input.value='';if(!file)return;
+ const reader=new FileReader();
+ reader.onload=async()=>{const dataUrl=reader.result;aiMe('📷 Photo de mon repas',dataUrl);
+  aiSay('J’analyse la photo avec Gemini (via le serveur Cloudflare)…');
+  try{const r=await aiGeminiPhoto(dataUrl);
+   if(r&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Photo analysée');}
+   else aiSay("Je n'ai pas réussi à identifier les aliments. Décris-moi le repas en texte et je le logge.");
+  }catch(err){console.error(err);aiSay("L'analyse photo n'a pas répondu. Si le secret GEMINI_API_KEY n'est pas encore configuré sur Cloudflare, c'est normal : ajoute-le dans Pages → Settings → Environment variables, redéploie, et réessaie. En attendant, décris-moi le repas en texte, je le logge quand même.");}};
+ reader.readAsDataURL(file);}
+/* ---- Gemini (point d'intégration) ---- */
+async function aiGemini(payload){
+ const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(payload)});
+ if(!res.ok)throw new Error('ai-'+res.status);
+ return res.json();}
+async function aiGeminiText(text){return aiGemini({text,today:new Date().toISOString().slice(0,10)});}
+async function aiGeminiPhoto(dataUrl){const m=String(dataUrl).match(/^data:([^;]+);base64,(.*)$/);if(!m)throw new Error('bad-image');
+ return aiGemini({image:{mimeType:m[1],data:m[2]},today:new Date().toISOString().slice(0,10)});}
+function aiHandleAiAction(r){
+ if(r.action==='log_food'&&Array.isArray(r.foods)&&r.foods.length){aiConfirmFoods(r.foods,'Proposition IA');return true;}
+ if((r.action==='edit_log'||r.action==='delete_log')&&r.name){
+  const x=dayLogs().find(v=>aiNorm(v.n).includes(aiNorm(r.name)));
+  if(!x){aiSay("Je ne trouve pas d'item « "+r.name+" » dans le journal du jour.");return true;}
+  if(r.action==='delete_log'){aiSay('Supprimer « '+x.n+' » ?');
+   aiActions([['🗑️ Oui, supprime',()=>{delLog(x.id);aiSay('Supprimé ✓');}],['Non',()=>aiSay('Ok, je le garde.')]]);return true;}
+  aiSay('Je modifie « '+x.n+' » : C '+(r.c??x.c)+' · P '+(r.p??x.p)+' · F '+(r.f??x.f)+' ?');
+  aiActions([['✅ Oui, modifie',()=>{if(r.c!=null)x.c=+r.c;if(r.p!=null)x.p=+r.p;if(r.f!=null)x.f=+r.f;
+    try{persistLocal('gb27logs',JSON.stringify(LOGS));}catch(e){}
+    render();aiSay('Modifié, totaux recalculés ✓');}],['Non',()=>aiSay('Ok, rien changé.')]]);return true;}
+ if(r.action==='plan_session'&&r.date){const label=r.label||('Séance '+(r.sport||'bike'));
+  aiSay(`Je planifie : ${label}, ${r.hours||1} h, le ${r.date} ?`);
+  aiActions([['✅ Oui, ajoute-la',()=>aiAddSession(r.date,r.sport||'bike',Number(r.hours)||1,r.zone,label)],
+             ['Non',()=>aiSay('Ok, rien ajouté.')]]);return true;}
+ return false;}
+/* ---- Logger un repas ---- */
+const AI_FOODS=[
+ ['banane','banane',120],['avoine','avoine',null],['gruau','avoine',null],['oeuf','oeuf',55],['oeufs','oeuf',55],
+ ['bagel','bagel',100],['pain','pain',40],['riz','riz',null],['pates','pates',null],['poulet','poulet',null],
+ ['saumon','saumon',null],['yogourt grec','yg',null],['yogourt','yg',null],['skyr','skyr',null],['lait','lait',null],
+ ['miel','miel',null],['whey','whey',30],['proteine','whey',30],['amandes','amandes',null],
+ ['beurre d arachide','pb',16],['patate douce','patate',null],['quinoa','quinoa',null],['tofu','tofu',null],
+ ['lentilles','lentilles',null],['avocat','avocat',150],['fromage cottage','cottage',null],['cottage','cottage',null],
+ ['galettes de riz','galette',null],['galette de riz','galette',null],['muesli','muesli',null],['cereales','cereal',null],
+ ['compote','compote',125],['jus d orange','jus',250],['jus','jus',250],['confiture','confiture',null],
+ ['boeuf','boeuf',null],['dinde','dinde',null],['legumes','legumes',null],['raisins secs','raisins',null]];
+const AI_NUMS={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,demi:.5,demie:.5};
+function aiParseFoods(text){const t=' '+aiNorm(text).replace(/'/g,' ')+' ';
+ const found=[];const used=[];
+ for(const [alias,id,piece] of AI_FOODS){
+  let idx=t.indexOf(alias);if(idx<0)continue;
+  if(used.some(([a,b])=>idx>=a&&idx<b))continue;
+  used.push([idx,idx+alias.length]);
+  const before=t.slice(Math.max(0,idx-26),idx);
+  let grams=null;
+  const gm=before.match(/(\d+(?:\.\d+)?)\s*(g|grammes?|ml)\b[^0-9]*$/);
+  const nm=before.match(/(\d+(?:\.\d+)?)\s*(x\s*)?$/);
+  const wm=before.match(/(un|une|deux|trois|quatre|cinq|six|demi|demie)\s+$/);
+  if(gm)grams=parseFloat(gm[1]);
+  else if(nm&&piece)grams=parseFloat(nm[1])*piece;
+  else if(wm&&piece)grams=AI_NUMS[wm[1]]*piece;
+  else if(piece)grams=piece;
+  else grams=100;
+  const f=F[id];if(!f)continue;
+  found.push({name:f[0]+' · '+Math.round(grams)+' g',grams:Math.round(grams),
+   c:Math.round(f[1]*grams/100*10)/10,p:Math.round(f[2]*grams/100*10)/10,f:Math.round(f[3]*grams/100*10)/10});
+ }
+ return found;}
+function aiMealFor(text){const t=aiNorm(text);const ev=(PLAN&&PLAN.ev)||[];
+ const byType=types=>ev.find(e=>types.includes(e.type));
+ if(/dejeuner|petit dej|matin/.test(t))return byType(['bk','bkrec','light'])||ev[0];
+ if(/diner|midi|lunch/.test(t))return byType(['lunch'])||ev[0];
+ if(/souper|dinner|soir/.test(t)&&!/collation/.test(t))return byType(['souper'])||ev[ev.length-1];
+ if(/collation|snack/.test(t))return byType(['sn','ev','rec'])||ev[ev.length-1];
+ if(/recuperation|apres.*(sortie|entrainement|ride)/.test(t))return byType(['rec'])||ev[ev.length-1];
+ const now=new Date().getHours()*60+new Date().getMinutes();
+ return ev.find(e=>e.t>=now-90)||ev[ev.length-1]||ev[0];}
+function aiConfirmFoods(foods,title){
+ const tot=foods.reduce((a,x)=>({c:a.c+(+x.c||0),p:a.p+(+x.p||0),f:a.f+(+x.f||0)}),{c:0,p:0,f:0});
+ const meal=aiMealFor('');
+ aiSay(title+' :\n'+foods.map(x=>`• ${x.name} — C ${Math.round(x.c)} · P ${Math.round(x.p)} · F ${Math.round(x.f)}`).join('\n')
+  +`\nTotal : ${Math.round(tot.c*4+tot.p*4+tot.f*9)} kcal → ${meal?meal.label:'repas du jour'}. Je logge ?`);
+ aiActions([['✅ Oui, logge',()=>{foods.forEach(x=>push(meal?meal.id:'m0',x.name,x.c,x.p,x.f,'food'));
+    aiSay('Loggé ✓ Tu peux modifier chaque item en le touchant dans le repas.');}],
+  ['Non',()=>aiSay('Ok, rien loggé. Dis-moi les bonnes quantités si tu veux réessayer.')]]);}
+/* ---- Planifier une séance ---- */
+function aiParseDate(t){const today=new Date();today.setHours(12,0,0,0);
+ const isoD=d=>d.toISOString().slice(0,10);
+ if(/apres[- ]demain/.test(t)){const d=new Date(today);d.setDate(d.getDate()+2);return isoD(d);}
+ if(/demain/.test(t)){const d=new Date(today);d.setDate(d.getDate()+1);return isoD(d);}
+ if(/aujourd/.test(t))return isoD(today);
+ const days={dimanche:0,lundi:1,mardi:2,mercredi:3,jeudi:4,vendredi:5,samedi:6};
+ for(const [name,n] of Object.entries(days)){if(new RegExp('\\b'+name+'\\b').test(t)){
+  const d=new Date(today);let diff=(n-d.getDay()+7)%7;if(diff===0)diff=7;d.setDate(d.getDate()+diff);return isoD(d);}}
+ const m=t.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];
+ const m2=t.match(/\b(\d{1,2})[\/](\d{1,2})\b/);
+ if(m2){const d=new Date(today.getFullYear(),Number(m2[2])-1,Number(m2[1]),12);
+  if(d<today)d.setFullYear(d.getFullYear()+1);return isoD(d);}
+ return null;}
+function aiAddSession(date,sport,hours,zone,label){
+ const ftp=Number($('ftp')?.value)||320;
+ const zoneW={1:.55,2:.68,3:.82,4:.95,5:1.1};
+ const cfg=Object.assign({},DEF,PLANS[date]||{},{sport,dur:String(hours),
+  watts:String(Math.round(ftp*(zoneW[zone]||.68))),
+  s1:/vo2/.test(aiNorm(label||''))?'vo2':/sprint/.test(aiNorm(label||''))?'sprint':/tempo|seuil/.test(aiNorm(label||''))?'tempo':'none',
+  s2:'none'});
+ const id='ai_'+Date.now();
+ const list=Array.isArray(SESSIONS[date])?SESSIONS[date]:[];
+ list.push({id,cfg:Object.assign({},cfg),planned:true,source:'ai',label:label||''});
+ SESSIONS[date]=list;
+ if(!PLANS[date]||!Number(PLANS[date].dur))PLANS[date]=Object.assign({},cfg);
+ try{persistBatch([['gb27sessions',JSON.stringify(SESSIONS)],['gb27plans',JSON.stringify(PLANS)]]);}
+ catch(err){aiSay("Je n'ai pas pu enregistrer la séance (stockage).");return;}
+ if($('day').value===date){loadDay();}
+ render();try{cal();}catch(e){}
+ const dlabel=new Date(date+'T12:00').toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'});
+ aiSay(`Séance ajoutée ✓ ${dlabel} : ${label||sport}, ${hours} h${sport==='bike'?' à ~'+cfg.watts+' W':''}. Ta nutrition de cette journée et la fenêtre 72 h autour sont recalculées.`);
+ aiActions([['↩️ Annuler cette séance',()=>{SESSIONS[date]=(SESSIONS[date]||[]).filter(x=>x.id!==id);
+   try{persistLocal('gb27sessions',JSON.stringify(SESSIONS));}catch(e){}
+   render();try{cal();}catch(e){}aiSay('Séance retirée.');}]]);}
+/* ---- Parseur local principal ---- */
+function aiTryLocal(raw){const t=aiNorm(raw);
+ if(/^(aide|help|que peux|tu peux faire)/.test(t.trim())){
+  aiSay("Je peux :\n🍽️ Logger un repas : « j'ai mangé 2 bananes et 80 g d'avoine »\n📷 Analyser une photo (Gemini via le serveur Cloudflare)\n📅 Planifier : « demain zone 2, 3 h », « vendredi muscu 1 h », « samedi 4 h zone 2 + sprints »\n🎯 Répondre : « mes cibles du jour », « il me reste combien de glucides ? »\n🔄 Ton programme se synchronise aussi tout seul via Intervals.icu si ta clé est dans le profil (bouton Sync programme sur l'accueil).");
+  return true;}
+ if(/cible|objectif|il me reste|combien.*(glucides|proteines|kcal|calories)/.test(t)){
+  if(!PLAN)render();const P=PLAN,logs=dayLogs();
+  const got=logs.reduce((a,l)=>({c:a.c+(+l.c||0),p:a.p+(+l.p||0),f:a.f+(+l.f||0)}),{c:0,p:0,f:0});
+  const gotK=Math.round(got.c*4+got.p*4+got.f*9);
+  aiSay(`Cibles du jour : ${P.tgt.kcal} kcal · C ${P.tgt.c} g · P ${P.tgt.p} g · F ${P.tgt.f} g`
+   +(P.nutrition72h?.modeLabel?'\n'+P.nutrition72h.modeLabel:'')
+   +`\nLoggé : ${gotK} kcal · C ${Math.round(got.c)} · P ${Math.round(got.p)} · F ${Math.round(got.f)}`
+   +`\nReste : ${Math.max(0,P.tgt.kcal-gotK)} kcal · C ${Math.max(0,Math.round(P.tgt.c-got.c))} g · P ${Math.max(0,Math.round(P.tgt.p-got.p))} g · F ${Math.max(0,Math.round(P.tgt.f-got.f))} g`);
+  return true;}
+ const isPlan=/zone\s*[1-5]|seance|entrainement|sortie|muscu|velo|ride|planifi|ajoute.*(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(t)
+   &&/(demain|aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+\s*h)/.test(t)
+   &&!/mange|bu|consomme/.test(t);
+ if(isPlan){
+  const date=aiParseDate(t)||$('day').value;
+  let hours=null;const hm=t.match(/(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+  if(hm)hours=parseFloat(hm[1])+(hm[2]?Number(hm[2])/60:0);
+  const mm=t.match(/(\d+)\s*min/);if(!hours&&mm)hours=Number(mm[1])/60;
+  if(!hours)hours=1;
+  const zoneM=t.match(/zone\s*([1-5])/);const zone=zoneM?Number(zoneM[1]):2;
+  const sport=/muscu|musculation|force|gym/.test(t)?'strength':/course|running|jog/.test(t)?'run':/natation|swim|piscine/.test(t)?'swim':/ski/.test(t)?'ski':'bike';
+  const label=(sport==='strength'?'Musculation':sport==='run'?'Course':sport==='swim'?'Natation':sport==='ski'?'Ski':'Zone '+zone)
+   +(/sprint/.test(t)?' + sprints':'')+(/vo2/.test(t)?' + VO2':'' )+(/tempo|seuil/.test(t)?' tempo':'');
+  aiAddSession(date,sport,Math.round(hours*100)/100,zone,label);
+  return true;}
+ if(/mange|bu|consomme|dejeune|dine|soupe|collation|shake|smoothie/.test(t)||aiParseFoods(raw).length){
+  const foods=aiParseFoods(raw);
+  if(foods.length){aiConfirmFoods(foods,'J’ai compris');return true;}
+  aiSay("Je n'ai pas reconnu les aliments. Donne-moi des quantités, ex. « 200 g de riz, 150 g de poulet, 1 banane ». Aliments connus : banane, avoine, œufs, riz, pâtes, poulet, saumon, yogourt grec, whey, lait, miel, bagel, pain, quinoa, tofu, avocat…");
+  return true;}
+ return false;}
+</script>
+<script>
 /* Navigation centralisée : un seul gestionnaire en capture évite les doubles
    déclenchements et garantit que le clic tactile atteint toujours l'onglet. */
 document.querySelectorAll('nav button.nb[data-t]').forEach(button=>button.removeAttribute('onclick'));
