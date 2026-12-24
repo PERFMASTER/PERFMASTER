@@ -61,7 +61,8 @@ async function authRoute(request, env, mode) {
   const data=await body(request,10000); if(!data) return json({error:'Corps JSON invalide'},400);
   const username=String(data.username||'').trim().toLowerCase(), password=String(data.password||'');
   if(!USERNAME_RE.test(username)) return json({error:'Nom d’utilisateur : 3 à 32 caractères (a-z, 0-9, point, tiret, souligné).'},400);
-  if(password.length<PASSWORD_MIN || password.length>256) return json({error:`Mot de passe : ${PASSWORD_MIN} caractères minimum.`},400);
+  if(mode==='register' && password.length<PASSWORD_MIN) return json({error:`Mot de passe trop court : ${password.length} caractère(s) saisi(s), ${PASSWORD_MIN} minimum.`},400);
+  if(!password || password.length>256) return json({error:'Entrez votre mot de passe (256 caractères maximum).'},400);
   const db=getDb(env), ip=request.headers.get('CF-Connecting-IP')||'unknown', throttleKey=await digest(ip+'|'+username);
   if(await loginThrottle(db,throttleKey)) return json({error:'Trop de tentatives. Réessayez dans 15 minutes.'},429);
   let user;
@@ -71,11 +72,11 @@ async function authRoute(request, env, mode) {
     try {
       await db.prepare('INSERT INTO users(id,username,password_salt,password_hash,password_iterations) VALUES(?,?,?,?,?)').bind(id,username,salt,hash,ITERATIONS).run();
       user={id,username};
-    } catch(e) { if(String(e).toLowerCase().includes('unique')) return json({error:'Ce nom d’utilisateur existe déjà.'},409); throw e; }
+    } catch(e) { if(String(e).toLowerCase().includes('unique')) return json({error:'Ce nom d’utilisateur existe déjà. Connectez-vous ou choisissez un autre nom.'},409); throw e; }
   } else {
     user=await db.prepare('SELECT id,username,password_salt,password_hash,password_iterations FROM users WHERE username=? COLLATE NOCASE AND disabled=0').bind(username).first();
     const valid=user && await passwordHash(password,user.password_salt,user.password_iterations)===user.password_hash;
-    if(!valid) { await failedLogin(db,throttleKey); return json({error:'Identifiants incorrects.'},401); }
+    if(!valid) { await failedLogin(db,throttleKey); return json({error:'Nom d’utilisateur ou mot de passe incorrect. Vérifiez les majuscules.'},401); }
   }
   await db.prepare('DELETE FROM login_attempts WHERE attempt_key=?').bind(throttleKey).run();
   const session=await issueSession(db,user.id);
