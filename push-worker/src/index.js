@@ -32,8 +32,17 @@ export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch
 
   let sent = 0, cleaned = 0;
   for (const n of due) {
+    // Réservation AVANT envoi : si deux exécutions du cron se
+    // chevauchent, une seule gagne cette mise à jour conditionnelle et
+    // envoie; l'autre passe son tour. Jamais de doublon, jamais de
+    // réessai en boucle — au pire, un rappel réservé puis interrompu
+    // n'est pas renvoyé (registre anti-doublon sent_at conservé).
+    const claim = await db.prepare(
+      "UPDATE scheduled_notifications SET sent_at = ? WHERE id = ? AND sent_at IS NULL")
+      .bind(now, n.id).run();
+    if (!claim.meta || claim.meta.changes !== 1) continue;
     const { results: subs } = await db.prepare(
-      "SELECT endpoint, p256dh, auth_secret FROM push_subscriptions_v2 WHERE user_id = ?")
+      "SELECT endpoint, p256dh, auth_secret FROM push_subscriptions_v2 WHERE user_id = ? LIMIT 10")
       .bind(n.user_id).all();
     const payload = { title: n.title, body: n.body, url: n.url || "./", tag: n.tag || n.id };
     for (const row of subs) {
@@ -42,16 +51,14 @@ export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch
         const r = await sendWebPush(sub, payload, runEnv, fetchFn);
         if (r.ok) sent++;
         if (r.status === 404 || r.status === 410) {
-          await db.prepare("DELETE FROM push_subscriptions_v2 WHERE endpoint = ?")
-            .bind(row.endpoint).run();
+          await db.prepare("DELETE FROM push_subscriptions_v2 WHERE endpoint = ? AND user_id = ?")
+            .bind(row.endpoint, n.user_id).run();
           cleaned++;
         }
       } catch (e) {
         console.error("push send failed", e?.message || e);
       }
     }
-    await db.prepare("UPDATE scheduled_notifications SET sent_at = ? WHERE id = ?")
-      .bind(now, n.id).run();
   }
 
   // Ménage : rappels envoyés de plus de 30 jours.

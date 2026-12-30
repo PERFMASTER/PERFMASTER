@@ -1,7 +1,7 @@
 // POST /api/push/test — envoie une vraie notification push à tous les
 // appareils abonnés de l'utilisateur connecté. Sert à valider la chaîne
 // complète (clés VAPID, abonnement, service worker) après configuration.
-import { json, authUser, dbOr503 } from "./_auth.js";
+import { json, authUser, dbOr503, rateLimit, tooMany } from "./_auth.js";
 import { sendWebPush, pushConfigured } from "../../_push-lib.js";
 
 export async function onRequestPost(context) {
@@ -10,8 +10,11 @@ export async function onRequestPost(context) {
   if (!pushConfigured(env)) return json({ error: "push_not_configured" }, 503);
   const user = await authUser(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
+  // Bouton de test explicite seulement, et borné : 6 envois/heure.
+  const rl = await rateLimit(env, "push-test-hour", user.id, 6, 3600);
+  if (!rl.ok) return tooMany(rl.retryAfterSec);
   const { results } = await env.PERFMASTER_DB.prepare(
-    "SELECT endpoint, p256dh, auth_secret FROM push_subscriptions_v2 WHERE user_id = ?")
+    "SELECT endpoint, p256dh, auth_secret FROM push_subscriptions_v2 WHERE user_id = ? LIMIT 10")
     .bind(user.id).all();
   if (!results.length) return json({ error: "no_subscription" }, 404);
   const payload = {
@@ -27,7 +30,8 @@ export async function onRequestPost(context) {
       statuses.push(r.status);
       if (r.status === 404 || r.status === 410) {
         await env.PERFMASTER_DB.prepare(
-          "DELETE FROM push_subscriptions_v2 WHERE endpoint = ?").bind(row.endpoint).run();
+          "DELETE FROM push_subscriptions_v2 WHERE endpoint = ? AND user_id = ?")
+          .bind(row.endpoint, user.id).run();
       }
     } catch (e) {
       statuses.push(String(e?.message || e));

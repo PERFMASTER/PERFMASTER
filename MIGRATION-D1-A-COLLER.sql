@@ -49,3 +49,13 @@ CREATE TABLE IF NOT EXISTS push_config (
   private_key TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- 30 déc. 2026 — compteurs de limites de fréquence (optionnel : le code
+-- crée aussi cette table au besoin). Voir backend/migrations/0003.
+CREATE TABLE IF NOT EXISTS api_rate_limits (
+  bucket TEXT NOT NULL,
+  rl_key TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (bucket, rl_key)
+);

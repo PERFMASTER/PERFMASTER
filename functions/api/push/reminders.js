@@ -11,7 +11,7 @@
 //   (séance déplacée/supprimée) sont retirés; un changement d'heure crée
 //   une nouvelle dedupe_key (prep:...:start) et l'ancienne, future et non
 //   envoyée, est retirée dans la même synchro.
-import { json, authUser, dbOr503 } from "./_auth.js";
+import { json, authUser, dbOr503, readJsonLimited, rateLimit, tooMany } from "./_auth.js";
 
 const MAX_REMINDERS = 200;
 const MAX_AHEAD_MS = 14 * 86400000;
@@ -33,7 +33,11 @@ export function sanitizeReminders(input, now = Date.now()) {
       sendAt: Math.round(sendAt),
       title: String(r.title || "PERFMASTER").slice(0, 120),
       body: String(r.body || "").slice(0, 400),
-      url: typeof r.url === "string" && r.url.length < 300 ? r.url : "./",
+      // URL relative seulement : un rappel ne doit jamais ouvrir un
+      // site externe au toucher (hameçonnage via notification).
+      url: typeof r.url === "string" && r.url.length < 300
+        && (r.url.startsWith("./") || (r.url.startsWith("/") && !r.url.startsWith("//")))
+        ? r.url : "./",
       tag: String(r.tag || r.dedupeKey).slice(0, 120),
     });
   }
@@ -45,7 +49,13 @@ export async function onRequestPost(context) {
   const noDb = dbOr503(env); if (noDb) return noDb;
   const user = await authUser(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
-  let p; try { p = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
+  // L'app resynchronise de façon débouncée et seulement si la liste
+  // change; 60/min laisse une large marge sans permettre de marteler D1.
+  const rl = await rateLimit(env, "push-reminders-min", user.id, 60, 60);
+  if (!rl.ok) return tooMany(rl.retryAfterSec);
+  const parsed = await readJsonLimited(request, 200000);
+  if (parsed.response) return parsed.response;
+  const p = parsed.value;
   const now = Date.now();
   const reminders = sanitizeReminders(p?.reminders, now);
   if (!reminders) return json({ error: "invalid_reminders" }, 400);

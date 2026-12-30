@@ -138,7 +138,10 @@ export async function encryptPushPayload(subscription, plaintext) {
 
 // Envoie une notification. Retourne { status } ; 404/410 = abonnement mort.
 export async function sendWebPush(subscription, payloadObject, env, fetchFn = fetch) {
-  const body = await encryptPushPayload(subscription, JSON.stringify(payloadObject));
+  const plaintext = JSON.stringify(payloadObject);
+  // Plafond de taille : un payload push reste un rappel court.
+  if (plaintext.length > 3500) throw new Error("Payload push trop volumineux");
+  const body = await encryptPushPayload(subscription, plaintext);
   const res = await fetchFn(subscription.endpoint, {
     method: "POST",
     headers: {
@@ -149,6 +152,9 @@ export async function sendWebPush(subscription, payloadObject, env, fetchFn = fe
       Urgency: "normal",
     },
     body,
+    // Délai maximal : un service de push lent ne bloque pas le cron,
+    // et il n'y a aucun réessai automatique (un seul envoi, borné).
+    signal: AbortSignal.timeout(10000),
   });
   return { status: res.status, ok: res.status >= 200 && res.status < 300 };
 }

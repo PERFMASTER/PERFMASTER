@@ -490,3 +490,45 @@ Functions et le Worker cron lisent la paire depuis D1 pour signer.
 - Nouvelle formule dans `dailyBaselineKcal` : compensation progressive de l'activité quotidienne (NEAT = BMR × (PAL − 1)), fraction retirée = 0,75 × (1 − exp(−(durée efficace / 4,2)^1,6)), durée efficace = durée × facteur de charge borné [0,85 ; 1,08] (référence 500 kcal nettes/h). Plafond 75 % du NEAT : base jamais sous BMR + 25 % du NEAT, donc jamais sous le BMR. Repos inchangé, courbe douce, aucune chute.
 - Bases avec ses chiffres (vélo ~230 W) : repos 2118; 0,5 h 2104; 1 h 2078; 2 h 2011; 3 h 1941; 4 h 1880; 6 h 1801; 8 h 1767; plancher ~1751. Muscu 2 h : 2041 (compense moins que le vélo dur). Texte du profil mis à jour. SW v15.
 - Tests : extraction et exécution de la fonction réelle (repos exact, 1 h quasi inchangée, 4 h ≈ 1900, monotone, aucune chute > 160 kcal, plancher > BMR même à 16 h, muscu < vélo, PAL 1 = BMR) — tous verts.
+
+## 30 décembre 2026 — Sécurité « vibe-coding » (reel du 26 déc., 5 points)
+
+Audit + corrections locales sur les 5 risques du reel, appliqués à PERFMASTER. Rien publié ici : code local seulement, à pousser/déployer ensuite. Aucun calcul nutrition touché.
+
+### 1) Plafonds de dépense + limites de requêtes
+- **Faille principale corrigée : `/api/ai` (Gemini) était public** — sans connexion, n'importe qui pouvait brûler la clé serveur. Maintenant : session obligatoire (401 sinon, aucun appel Gemini), corps max 6,5 Mo, contexte du jour borné à 8000 caractères dans le prompt, `maxOutputTokens` 1024, délai max 30 s, et plafonds par utilisateur (20/min, 400/jour, 30 photos/jour) + plafond global 3000/jour qui borne la facture même avec plusieurs comptes. Au-delà : 429 avec `Retry-After`, l'app retombe sur son parseur local.
+- `/api/nutrition-search` (USDA) était aussi public : session obligatoire, 60/min et 1000/jour par utilisateur, délai max 10 s, cache `private` (réponse authentifiée, plus de cache public partagé).
+- Compteurs dans D1 (`api_rate_limits`, fenêtre fixe, incrément atomique; table créée au besoin par le code, migration `backend/migrations/0003_rate_limits.sql` en documentation). Échec fermé si le compteur est en panne.
+- Push : test borné à 6/heure, abonnement 30/heure, resync rappels 60/min, clé VAPID publique 60/min par IP hachée (jamais stockée en clair). Corps JSON bornés partout (rappels 200 Ko, abonnement 30 Ko).
+- Backend (correctifs minimaux, voir avertissement plus bas) : inscriptions bornées à 20/15 min par IP (création de comptes en masse), sessions bornées à 10 par utilisateur, `last_seen_at` écrit au plus aux 5 min (moins d'écritures D1).
+- L'app envoie maintenant son jeton de session à `/api/ai` et `/api/nutrition-search` (`pushAuthHeaders()`); elle exige déjà une connexion, donc rien ne change pour l'utilisateur connecté.
+
+### 2) Accessibilité clavier + texte alternatif
+- Images : déjà toutes avec `alt` (logo décoratif `alt=""` + `aria-hidden`, photos de repas décrites) — vérifié, inchangé.
+- Cartes cliquables (séance/repas) : `role="button"`, `tabindex="0"`, `aria-label`, activables Entrée/Espace au clavier (écouteur délégué qui ignore les boutons/champs à l'intérieur).
+- 59 labels de formulaire associés à leur champ (`for=`), boutons icônes nommés (✕ = Fermer ×17, ‹ › jour/mois, micro, envoyer, photo), zone de message de l'assistant nommée.
+- Feuille modale : `role="dialog"`, `aria-modal`, Échap pour fermer, focus initial sur pointeur fin seulement (pas de clavier virtuel forcé sur téléphone).
+- Focus visible élargi (liens, champs, `[tabindex]`), `prefers-reduced-motion` respecté, footer marque « PERFMASTER™ » (pas de version).
+
+### 3) Base de données : autorisation par utilisateur sur chaque table
+- Vérifié endpoint par endpoint : aucune route publique ne liste les utilisateurs; chaque lecture/écriture est filtrée par l'utilisateur de la session (`user_data`, `push_subscriptions_v2`, `scheduled_notifications`, sessions). Tests d'isolation entre deux comptes verts (données, rappels).
+- Nettoyage des abonnements morts limité au compte (`WHERE endpoint=? AND user_id=?`) dans le test push et le cron.
+- Abonnement push : seuls les hôtes de push des navigateurs sont acceptés (FCM, Mozilla, Apple, Windows) — fini l'endpoint arbitraire que le serveur appellerait ensuite (SSRF/relais). Plafond 10 appareils par utilisateur, plus anciens retirés.
+- URL des rappels : relative seulement (`./…`), une notification ne peut plus ouvrir un site externe.
+- Login : erreur générique conservée, verrouillage existant conservé (8 échecs/15 min), et même travail PBKDF2 quand l'utilisateur n'existe pas (plus de fuite par le temps de réponse). `/health` ne renvoie plus le message d'erreur interne. Hashing/iterations inchangés.
+
+### 4) Consentement avant envoi (ici : notifications, aucun SMS)
+- Aucun SMS dans l'app. Notifications : opt-in explicite seulement — l'abonnement serveur n'est créé que depuis « Activer les notifications » (ou le test explicite), après la permission du navigateur; aucun abonnement automatique à l'ouverture, vérifié dans le code. La ligne `push_subscriptions_v2` (avec `created_at`) est la trace du consentement, « Désactiver sur cet appareil » la supprime; la date de consentement est aussi gardée localement et effacée à la désactivation.
+
+### 5) Aucune boucle cloud coûteuse
+- Cron push : réservation avant envoi (`UPDATE … WHERE sent_at IS NULL`, une seule exécution gagne) — deux crons qui se chevauchent n'envoient plus en double; registre anti-doublon `sent_at` conservé, aucun réessai automatique, lot borné à 100, appareils bornés à 10 par rappel, délai max 10 s par envoi, payload max 3500 caractères. Compromis assumé : un rappel réservé puis interrompu n'est pas renvoyé (jamais de doublon plutôt que renvoi).
+- Aucune fonction qui s'appelle elle-même côté serveur; côté app, intervalles existants bornés (sync Intervals 5 min, rendu 60 s, resync rappels débouncée + signature 6 h) — vérifiés, inchangés.
+- Service worker : cache `perfmaster-push-v17`.
+
+### Tests
+- 26 tests fonctionnels exécutés localement (D1 simulée sur SQLite, fetch Gemini/USDA/push simulés) : inscription/login (dont utilisateur inexistant), isolation IDOR données + rappels, flood d'inscriptions → 429, IA sans session → 401 sans coût, plafond IA 20/min → 429, USDA sans session → 401, hôte push arbitraire refusé, plafond 10 appareils, URL de rappel externe neutralisée, push test 6/heure → 429, clé VAPID publique seulement, cron concurrent = 1 seul envoi et pas de renvoi. Tous verts.
+- `node --check` sur tous les fichiers JS modifiés + scripts inline d'`index.html`. Aucun test automatisé préexistant dans le dépôt.
+- Non validé sur le téléphone de Gabriel ni en production : à confirmer après déploiement (assistant IA connecté, recherche USDA, activation/test/désactivation des notifications, navigation clavier).
+
+### ⚠️ Backend : écart possible avec GitHub
+- Le HEAD GitHub PERFMASTER (209be64, 24 déc., commit de Gabriel « Refactor authRoute and update password hashing iterations ») est possiblement plus récent que `backend/src/index.js` local. Les correctifs backend ci-dessus sont donc **minimaux et ciblés** (pas de réécriture, hashing/auth non régressés, iterations inchangées à 210000 localement) : vérifier l'écart avec 209be64 avant de pousser ce fichier, et reporter les correctifs à la main si le fichier distant a divergé.

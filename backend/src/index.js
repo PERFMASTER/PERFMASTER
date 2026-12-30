@@ -129,7 +129,7 @@ async function authUser(request,env) {
   const db=getDb(env);
 
   const row=await db.prepare(`
-    SELECT u.id,u.username,s.expires_at
+    SELECT u.id,u.username,s.expires_at,s.last_seen_at
     FROM sessions s
     JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND u.disabled=0
@@ -138,11 +138,14 @@ async function authUser(request,env) {
   if(!row || Date.parse(row.expires_at)<=Date.now())
     return null;
 
-  await db.prepare(`
-    UPDATE sessions
-    SET last_seen_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE token_hash=?
-  `).bind(hash).run();
+  // Écriture bornée : au plus une fois aux 5 minutes par session.
+  if(Date.parse(row.last_seen_at||0)<=Date.now()-300000) {
+    await db.prepare(`
+      UPDATE sessions
+      SET last_seen_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE token_hash=?
+    `).bind(hash).run();
+  }
 
   return row;
 }
@@ -159,6 +162,15 @@ async function issueSession(db,userId) {
     INSERT INTO sessions(token_hash,user_id,expires_at)
     VALUES(?,?,?)
   `).bind(hash,userId,expires).run();
+
+  // Plafond : 10 sessions actives par utilisateur (les plus anciennes sautent).
+  await db.prepare(`
+    DELETE FROM sessions
+    WHERE user_id=? AND token_hash NOT IN (
+      SELECT token_hash FROM sessions WHERE user_id=?
+      ORDER BY created_at DESC LIMIT 10
+    )
+  `).bind(userId,userId).run();
 
   return {token,expiresAt:expires};
 }
@@ -192,7 +204,7 @@ async function loginThrottle(db,key) {
   return false;
 }
 
-async function failedLogin(db,key) {
+async function failedLogin(db,key,limit=8) {
   const now=Math.floor(Date.now()/1000);
 
   await db.prepare(`
@@ -204,10 +216,10 @@ async function failedLogin(db,key) {
     DO UPDATE SET
       attempts=attempts+1,
       blocked_until=CASE
-        WHEN attempts+1>=8 THEN ?
+        WHEN attempts+1>=? THEN ?
         ELSE blocked_until
       END
-  `).bind(key,1,now,0,now+900).run();
+  `).bind(key,1,now,0,limit,now+900).run();
 }
 
 async function authRoute(request,env,mode) {
@@ -245,6 +257,13 @@ async function authRoute(request,env,mode) {
 
   const throttleKey=await digest(ip+'|'+username);
 
+  const registerKey=mode==='register' ? await digest('register|'+ip) : null;
+  if(registerKey && await loginThrottle(db,registerKey)) {
+    return json({
+      error:'Trop de créations de compte depuis cette connexion. Réessayez dans 15 minutes.'
+    },429);
+  }
+
   if(await loginThrottle(db,throttleKey)) {
     return json({
       error:'Trop de tentatives. Réessayez dans 15 minutes.'
@@ -271,6 +290,7 @@ async function authRoute(request,env,mode) {
       user={id,username};
 
     } catch(e) {
+      await failedLogin(db,registerKey,20);
       if(String(e).toLowerCase().includes('unique')) {
         return json({
           error:'Ce nom d’utilisateur existe déjà. Connectez-vous ou choisissez un autre nom.'
@@ -287,12 +307,13 @@ async function authRoute(request,env,mode) {
       WHERE username=? COLLATE NOCASE AND disabled=0
     `).bind(username).first();
 
-    const valid=user &&
-      await passwordHash(
-        password,
-        user.password_salt,
-        user.password_iterations
-      )===user.password_hash;
+    const valid=user
+      ? await passwordHash(
+          password,
+          user.password_salt,
+          user.password_iterations
+        )===user.password_hash
+      : (await passwordHash(password,'AAAAAAAAAAAAAAAAAAAAAA',ITERATIONS), false);
 
     if(!valid) {
       await failedLogin(db,throttleKey);
@@ -306,6 +327,8 @@ async function authRoute(request,env,mode) {
   await db.prepare(`
     DELETE FROM login_attempts WHERE attempt_key=?
   `).bind(throttleKey).run();
+
+  if(registerKey) await failedLogin(db,registerKey,20);
 
   const session=await issueSession(db,user.id);
 

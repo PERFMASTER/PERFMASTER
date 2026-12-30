@@ -21,21 +21,27 @@
 // Le front appelle POST /api/ai avec { text, today, sessions, context,
 // history, pending } ou { image:{mimeType,data} }.
 
+import { json, authUser, dbOr503, readJsonLimited, rateLimit, tooMany } from "./_guard.js";
+
 const MAX_TEXT = 2000;
 const MAX_IMAGE_B64 = 6_000_000; // ~4,5 Mo d'image
-
-function json(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
-}
+const MAX_BODY = 6_500_000;      // image + texte + contexte, rien de plus
+const MAX_CONTEXT_CHARS = 8000;  // le contexte du jour reste un résumé
+// Plafonds de dépense (30 déc. 2026) : session obligatoire, puis
+// 20 requêtes/min et 400/jour par utilisateur, 30 photos/jour, et un
+// plafond global de 3000/jour qui borne la facture Gemini même si
+// plusieurs comptes sont créés. Au-delà : 429, le front retombe sur
+// son parseur local + clarification.
+const LIMITS = [
+  ["ai-min", 20, 60],
+  ["ai-day", 400, 86400],
+];
 
 function systemPrompt(today, sessions, dayContext, history, pending) {
   return `Tu es le cerveau d'interprétation de l'assistant PERFMASTER, une app de nutrition et d'entraînement d'endurance. Ton travail : comprendre ce que l'utilisateur veut, quelles que soient ses formulations — français formel ou informel québécois, slang, fautes d'orthographe, sans accents, anglais mélangé, abréviations (ajd, tantot, c tu, peu tu), phrase incomplète ou dictée vocale approximative. Ne dépends d'aucun mot-clé précis : raisonne sur l'intention.
 Date du jour : ${today}.
 Séances planifiées des 14 prochains jours : ${JSON.stringify(sessions || [])}
-Contexte du jour (cibles, déjà enregistré, reste, dépense estimée) : ${JSON.stringify(dayContext || {})}
+Contexte du jour (cibles, déjà enregistré, reste, dépense estimée) : ${typeof dayContext === 'string' ? dayContext : JSON.stringify(dayContext || {})}
 Historique récent de la conversation (pour le contexte, ex. « déplace-la », « celui de tantôt », « oui mais à 18 h ») : ${JSON.stringify(history || [])}
 Question en attente de l'assistant, si l'utilisateur y répond : ${JSON.stringify(pending || null)}
 
@@ -113,9 +119,21 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const key = env.GEMINI_API_KEY;
   if (!key) return json({ error: "ai_not_configured" }, 503);
+  const noDb = dbOr503(env); if (noDb) return noDb;
+  // Jamais d'appel Gemini anonyme : sans session, aucun coût possible.
+  const user = await authUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  for (const [bucket, limit, windowSec] of LIMITS) {
+    const rl = await rateLimit(env, bucket, user.id, limit, windowSec);
+    if (!rl.ok) return tooMany(rl.retryAfterSec);
+  }
+  const globalRl = await rateLimit(env, "ai-global-day", "all", 3000, 86400);
+  if (!globalRl.ok) return tooMany(globalRl.retryAfterSec);
 
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const parsed = await readJsonLimited(request, MAX_BODY);
+  if (parsed.response) return parsed.response;
+  const body = parsed.value;
+  if (!body || typeof body !== "object") return json({ error: "bad_json" }, 400);
 
   const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || "")
     ? body.today
@@ -130,7 +148,9 @@ export async function onRequestPost(context) {
         label: String(x?.label || "").slice(0, 60),
       }))
     : [];
-  const dayContext = body.context && typeof body.context === "object" ? body.context : {};
+  // Contexte borné avant d'entrer dans le prompt (coût par requête).
+  const dayContext = body.context && typeof body.context === "object"
+    ? JSON.stringify(body.context).slice(0, MAX_CONTEXT_CHARS) : {};
   const history = Array.isArray(body.history)
     ? body.history.slice(-6).map((x) => ({
         role: x?.role === "assistant" ? "assistant" : "user",
@@ -148,6 +168,8 @@ export async function onRequestPost(context) {
   }
   if (body.image && typeof body.image.data === "string") {
     if (body.image.data.length > MAX_IMAGE_B64) return json({ error: "image_too_large" }, 413);
+    const imgRl = await rateLimit(env, "ai-img-day", user.id, 30, 86400);
+    if (!imgRl.ok) return tooMany(imgRl.retryAfterSec);
     const mime = /^image\/(jpeg|png|webp|heic|heif)$/.test(body.image.mimeType || "")
       ? body.image.mimeType : "image/jpeg";
     parts.push({ text: "Identifie les aliments de cette photo de repas, estime quantités (g) et macros. action=log_food." });
@@ -163,9 +185,10 @@ export async function onRequestPost(context) {
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        signal: AbortSignal.timeout(30000),
         body: JSON.stringify({
           contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1024 },
         }),
       }
     );
@@ -194,5 +217,7 @@ export async function onRequestPost(context) {
 }
 
 export async function onRequestGet(context) {
+  const user = await authUser(context.request, context.env);
+  if (!user) return json({ error: "unauthorized" }, 401);
   return json({ ok: true, service: "perfmaster-ai", configured: !!context.env.GEMINI_API_KEY });
 }
