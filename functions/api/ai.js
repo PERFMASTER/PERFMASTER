@@ -36,6 +36,52 @@ const LIMITS = [
   ["ai-min", 20, 60],
   ["ai-day", 400, 86400],
 ];
+// Chaîne de modèles : le modèle par défaut historique (gemini-2.0-flash)
+// répond 404 depuis son retrait — constaté en production le 1er janv.
+// 2027, ce qui cassait l'assistant ET l'analyse photo (repli local
+// fautif côté app). On essaie donc plusieurs modèles, dans l'ordre :
+// celui configuré dans Cloudflare (GEMINI_MODEL) d'abord, puis des
+// modèles récents. Un 404/400 (modèle inconnu/retiré) passe au suivant;
+// un 429 (quota) arrête tout de suite pour ne pas brûler le plafond.
+export function modelChain(env) {
+  const chain = [env?.GEMINI_MODEL, "gemini-3.5-flash-lite",
+    "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    .map((m) => String(m || "").trim()).filter(Boolean);
+  return [...new Set(chain)];
+}
+
+export async function callGemini(env, parts, fetchFn = fetch) {
+  const isImage = parts.some((p) => p.inlineData);
+  let lastStatus = 0;
+  for (const model of modelChain(env)) {
+    let res;
+    try {
+      res = await fetchFn(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          // Timeout court par modèle : un modèle mort ne doit pas faire
+          // attendre 30 s avant le repli (constaté : 33 s pour un 404).
+          signal: AbortSignal.timeout(isImage ? 20000 : 12000),
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1024 },
+          }),
+        }
+      );
+    } catch {
+      lastStatus = 0; // réseau/timeout : essayer le modèle suivant
+      continue;
+    }
+    if (res.ok) return { res, model };
+    lastStatus = res.status;
+    if (res.status === 429) break; // quota : ne pas insister
+    // 404/400/403 = modèle retiré ou non accessible avec cette clé :
+    // modèle suivant. 5xx : idem, borné par la longueur de la chaîne.
+  }
+  return { res: null, status: lastStatus };
+}
 
 function systemPrompt(today, sessions, dayContext, history, pending) {
   return `Tu es le cerveau d'interprétation de l'assistant PERFMASTER, une app de nutrition et d'entraînement d'endurance. Ton travail : comprendre ce que l'utilisateur veut, quelles que soient ses formulations — français formel ou informel québécois, slang, fautes d'orthographe, sans accents, anglais mélangé, abréviations (ajd, tantot, c tu, peu tu), phrase incomplète ou dictée vocale approximative. Ne dépends d'aucun mot-clé précis : raisonne sur l'intention.
@@ -177,25 +223,10 @@ export async function onRequestPost(context) {
   }
   if (parts.length === 1) return json({ error: "empty_request" }, 400);
 
-  const model = env.GEMINI_MODEL || "gemini-2.0-flash";
-  let res;
-  try {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        signal: AbortSignal.timeout(30000),
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1024 },
-        }),
-      }
-    );
-  } catch {
-    return json({ error: "gemini_unreachable" }, 502);
+  const { res, status } = await callGemini(env, parts);
+  if (!res) {
+    return json({ error: status ? "gemini_error" : "gemini_unreachable", status: status || undefined }, 502);
   }
-  if (!res.ok) return json({ error: "gemini_error", status: res.status }, 502);
 
   let data;
   try { data = await res.json(); } catch { return json({ error: "gemini_bad_response" }, 502); }

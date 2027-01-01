@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'perfmaster-push-v17';
+const CACHE_NAME = 'perfmaster-push-v18';
 
 const CORE = [
   './',
@@ -99,7 +99,7 @@ self.addEventListener('push', event => {
       icon: './icon.svg',
       badge: './icon.svg',
       tag: data.tag || 'perfmaster-push',
-      renotify: false,
+      renotify: true,
       data: { url: data.url || './' }
     })
   );
@@ -127,5 +127,24 @@ self.addEventListener('notificationclick', event => {
     if (self.clients.openWindow) {
       await self.clients.openWindow(target);
     }
+  })());
+});
+
+// Le navigateur peut renouveler/expirer l'abonnement push sans prévenir
+// l'app : on réabonne avec les mêmes options et on prévient les pages
+// ouvertes pour qu'elles réenregistrent le nouvel endpoint côté serveur
+// (le service worker n'a pas accès au jeton de session). Si l'app est
+// fermée, ensurePushSubscription() répare à la prochaine ouverture.
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => {
+    try {
+      const old = event.oldSubscription;
+      const options = old && old.options ? old.options : { userVisibleOnly: true };
+      if (!event.newSubscription) {
+        await self.registration.pushManager.subscribe(options).catch(() => {});
+      }
+    } catch (e) {}
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    list.forEach(c => { try { c.postMessage({ type: 'push-subscription-changed' }); } catch (e) {} });
   })());
 });

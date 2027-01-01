@@ -45,12 +45,13 @@ export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch
       "SELECT endpoint, p256dh, auth_secret FROM push_subscriptions_v2 WHERE user_id = ? LIMIT 10")
       .bind(n.user_id).all();
     const payload = { title: n.title, body: n.body, url: n.url || "./", tag: n.tag || n.id };
+    let delivered = 0, permanent = 0;
     for (const row of subs) {
       const sub = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth_secret } };
       try {
         const r = await sendWebPush(sub, payload, runEnv, fetchFn);
-        if (r.ok) sent++;
-        if (r.status === 404 || r.status === 410) {
+        if (r.ok) { sent++; delivered++; }
+        if (r.status === 404 || r.status === 410) { permanent++;
           await db.prepare("DELETE FROM push_subscriptions_v2 WHERE endpoint = ? AND user_id = ?")
             .bind(row.endpoint, n.user_id).run();
           cleaned++;
@@ -58,6 +59,16 @@ export async function runDueNotifications(env, now = Date.now(), fetchFn = fetch
       } catch (e) {
         console.error("push send failed", e?.message || e);
       }
+    }
+    // Aucun appareil livré et échec non définitif (réseau, 5xx, ou
+    // aucun abonnement pour l'instant) : on libère la réservation et on
+    // réessaiera au prochain cron, borné par la fenêtre LATE_MS (2 h)
+    // au-delà de laquelle le rappel est abandonné sans spam. Avant, un
+    // échec transitoire perdait le rappel pour toujours.
+    if (delivered === 0 && !(subs.length > 0 && permanent === subs.length)) {
+      await db.prepare(
+        "UPDATE scheduled_notifications SET sent_at = NULL, send_at = ? WHERE id = ?")
+        .bind(now + 5 * 60000, n.id).run();
     }
   }
 
