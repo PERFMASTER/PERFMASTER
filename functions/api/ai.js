@@ -43,8 +43,9 @@ const LIMITS = [
 // celui configuré dans Cloudflare (GEMINI_MODEL) d'abord, puis des
 // modèles récents. Un 404/400 (modèle inconnu/retiré) passe au suivant;
 // un 429 (quota) arrête tout de suite pour ne pas brûler le plafond.
+let LAST_GOOD_MODEL = null; // mémorisé par isolate : évite de retenter les modèles morts à chaque requête
 export function modelChain(env) {
-  const chain = [env?.GEMINI_MODEL, "gemini-3.5-flash-lite",
+  const chain = [env?.GEMINI_MODEL, LAST_GOOD_MODEL, "gemini-3.5-flash-lite",
     "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
     .map((m) => String(m || "").trim()).filter(Boolean);
   return [...new Set(chain)];
@@ -74,7 +75,7 @@ export async function callGemini(env, parts, fetchFn = fetch) {
       lastStatus = 0; // réseau/timeout : essayer le modèle suivant
       continue;
     }
-    if (res.ok) return { res, model };
+    if (res.ok) { LAST_GOOD_MODEL = model; return { res, model }; }
     lastStatus = res.status;
     if (res.status === 429) break; // quota : ne pas insister
     // 404/400/403 = modèle retiré ou non accessible avec cette clé :
@@ -223,7 +224,7 @@ export async function onRequestPost(context) {
   }
   if (parts.length === 1) return json({ error: "empty_request" }, 400);
 
-  const { res, status } = await callGemini(env, parts);
+  const { res, status, model } = await callGemini(env, parts);
   if (!res) {
     return json({ error: status ? "gemini_error" : "gemini_unreachable", status: status || undefined }, 502);
   }
@@ -239,6 +240,7 @@ export async function onRequestPost(context) {
       options: ["Enregistrer un repas", "Planifier une séance", "Mes cibles du jour"] });
   }
   const clean = sanitize(action);
+  if (clean && model) clean._model = model;
   if (!clean) {
     return json({ action: "clarify", intent: "clarify", confidence: 0.3,
       reply: "Je veux être sûr de bien comprendre. S'agit-il d'enregistrer un repas, de planifier ou modifier une séance, ou d'une question sur vos cibles ?",
