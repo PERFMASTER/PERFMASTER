@@ -64,7 +64,7 @@ export async function callGemini(env, parts, fetchFn = fetch) {
           headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           // Timeout court par modèle : un modèle mort ne doit pas faire
           // attendre 30 s avant le repli (constaté : 33 s pour un 404).
-          signal: AbortSignal.timeout(isImage ? 20000 : 12000),
+          signal: AbortSignal.timeout(isImage ? 25000 : 18000),
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 1024 },
